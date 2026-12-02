@@ -1,248 +1,480 @@
-// 초기 데이터
+```javascript
 const initialJsonData = {
     settings: {
         alertRadius: 20,
         themeMode: 'system' // 'system' 또는 'dark'
     },
+    auth: {
+        currentUserEmail: null,
+        users: []
+    },
     memos: [
-        { id: 1, brand: '다이소', item: '실내화', completed: false, createdAt: '2026-12-02' },
-        { id: 2, brand: '올리브영', item: '수분크림, 립밤', completed: false, createdAt: '2026-12-02' },
-        { id: 3, brand: 'CU편의점', item: '우유 1L', completed: true, createdAt: '2026-12-01' }
+        { id: 1, brand: '다이소', item: '실내화', completed: false, selected: false, createdAt: '오늘' },
+        { id: 2, brand: '올리브영', item: '립밤', completed: false, selected: false, createdAt: '오늘' },
+        { id: 3, brand: 'CU편의점', item: '우유 1L', completed: false, selected: false, createdAt: '어제' }
+    ],
+    completedHistory: [
+        { id: 101, brand: '스타벅스', item: '아이스 아메리카노', completedAt: '어제 오후 3:20' }
     ]
 };
 
-let appState = JSON.parse(localStorage.getItem('pinote_preview_data')) || initialJsonData;
+let appState = null;
+try {
+    const saved = localStorage.getItem('pinote_app_data');
+    appState = saved ? JSON.parse(saved) : JSON.parse(JSON.stringify(initialJsonData));
+} catch (err) {
+    appState = JSON.parse(JSON.stringify(initialJsonData));
+}
+
+if (!appState.settings) appState.settings = { alertRadius: 20, themeMode: 'system' };
+if (!appState.auth) appState.auth = { currentUserEmail: null, users: [] };
+if (!Array.isArray(appState.memos)) appState.memos = [];
+if (!Array.isArray(appState.completedHistory)) appState.completedHistory = [];
+
 let isEditMode = false;
 let isMapFullscreen = false;
+let authMode = 'signup';
 let currentCoords = { lat: 34.8118, lng: 126.3922 }; // 기본 좌표 (목포 석현동 부근)
 let alertedBrands = new Set();
 
 function saveState() {
-    localStorage.setItem('pinote_preview_data', JSON.stringify(appState));
+    try {
+        localStorage.setItem('pinote_app_data', JSON.stringify(appState));
+    } catch (err) {
+        console.warn('로컬 저장소 저장 실패:', err);
+    }
 }
 
-// 페이지 로드 초기화
 window.addEventListener('DOMContentLoaded', () => {
     try {
         applyTheme(appState.settings.themeMode);
+        renderAuthUI();
         document.getElementById('radiusSelect').value = appState.settings.alertRadius;
-        document.getElementById('simRadiusLabel').textContent = appState.settings.alertRadius;
-        document.getElementById('mapBadgeRadius').textContent = appState.settings.alertRadius;
-        updateRadiusCircleVisual(appState.settings.alertRadius);
-        updateGoogleMapFrame(currentCoords.lat, currentCoords.lng);
+        updateRadiusLabels(appState.settings.alertRadius);
+        updateMapIframe(currentCoords.lat, currentCoords.lng);
         renderAll();
-        startGeolocation();
+        initGeolocation();
     } catch (err) {
         console.error('초기화 오류:', err);
     }
 });
 
-// 현재 좌표 또는 검색어에 맞춰 현위치 지도 화면 갱신
-function updateGoogleMapFrame(lat, lng, queryText = '') {
-    const iframe = document.getElementById('googleMapFrame');
-    if (!iframe) return;
-    const targetQuery = queryText
-        ? encodeURIComponent(queryText)
-        : `${Number(lat)},${Number(lng)}`;
-    iframe.src = `https://maps.google.com/maps?q=${targetQuery}&z=16&output=embed`;
-}
+// 테마 관리
+function applyTheme(mode) {
+    const htmlEl = document.documentElement;
+    const sysBtn = document.getElementById('themeSystemBtn');
+    const darkBtn = document.getElementById('themeDarkBtn');
 
-// Google 지도 웹/앱으로 바로 이동
-function openExternalGoogleMap(queryText = '') {
-    const query = queryText
-        ? encodeURIComponent(queryText)
-        : `${currentCoords.lat},${currentCoords.lng}`;
-    const url = `https://www.google.com/maps/search/?api=1&query=${query}`;
-    window.open(url, '_blank', 'noopener,noreferrer');
-}
-
-// 지도 전체화면 토글 (모바일 화면 꽉 채우기)
-function toggleMapFullscreen() {
-    isMapFullscreen = !isMapFullscreen;
-    const wrapper = document.getElementById('mapCardWrapper');
-    const icon = document.getElementById('fullscreenIcon');
-    const label = document.getElementById('fullscreenLabel');
-
-    if (isMapFullscreen) {
-        wrapper.classList.add('is-fullscreen');
-        document.body.style.overflow = 'hidden';
-        icon.textContent = '✕';
-        label.textContent = '닫기';
+    if (mode === 'dark') {
+        htmlEl.classList.add('dark');
     } else {
-        wrapper.classList.remove('is-fullscreen');
-        document.body.style.overflow = '';
-        icon.textContent = '⛶';
-        label.textContent = '전체화면';
+        const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        if (prefersDark) htmlEl.classList.add('dark');
+        else htmlEl.classList.remove('dark');
+    }
+
+    if (sysBtn && darkBtn) {
+        if (mode === 'dark') {
+            darkBtn.className = 'p-4 rounded-2xl border-2 border-[#9bb300] bg-[#9bb300]/15 flex flex-col items-center justify-center gap-1.5 transition font-bold text-sm';
+            sysBtn.className = 'p-4 rounded-2xl border-2 border-gray-200 dark:border-neutral-700 flex flex-col items-center justify-center gap-1.5 transition font-bold text-sm opacity-70';
+        } else {
+            sysBtn.className = 'p-4 rounded-2xl border-2 border-[#667700] dark:border-[#9bb300] bg-[#667700]/10 flex flex-col items-center justify-center gap-1.5 transition font-bold text-sm';
+            darkBtn.className = 'p-4 rounded-2xl border-2 border-gray-200 dark:border-neutral-700 flex flex-col items-center justify-center gap-1.5 transition font-bold text-sm opacity-70';
+        }
     }
 }
 
-// 알람 반경(20m~200m)에 따른 원 크기 시각화 업데이트
-function updateRadiusCircleVisual(radiusMeters) {
-    const circle = document.getElementById('radiusCircleEl');
-    if (!circle) return;
-    const pxSize = Math.min(180, Math.max(64, 56 + (radiusMeters * 0.65)));
-    circle.style.width = `${pxSize}px`;
-    circle.style.height = `${pxSize}px`;
+function setThemeMode(mode) {
+    appState.settings.themeMode = mode;
+    saveState();
+    applyTheme(mode);
+    showToast(mode === 'dark' ? '다크 모드가 적용되었습니다.' : '시스템 모드가 적용되었습니다.');
 }
 
-// 실시간 GPS 추적 시작
-function startGeolocation() {
-    const locText = document.getElementById('currentLocationText');
-    if ('geolocation' in navigator) {
-        navigator.geolocation.watchPosition(
-            (position) => {
-                currentCoords = {
-                    lat: position.coords.latitude,
-                    lng: position.coords.longitude
-                };
-                locText.textContent = `목포시 석현동 부근 (${currentCoords.lat.toFixed(4)}, ${currentCoords.lng.toFixed(4)})`;
-                updateGoogleMapFrame(currentCoords.lat, currentCoords.lng);
-            },
-            () => {
-                locText.textContent = `목포시 석현동 부근 (${currentCoords.lat.toFixed(4)}, ${currentCoords.lng.toFixed(4)})`;
-            },
-            { enableHighAccuracy: true, maximumAge: 10000, timeout: 5000 }
-        );
+if (window.matchMedia) {
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+        if (appState.settings.themeMode === 'system') applyTheme('system');
+    });
+}
+
+// 마이페이지 이메일 회원가입 / 로그인 / 로그아웃
+function switchAuthMode(mode) {
+    authMode = mode;
+    const signupBtn = document.getElementById('authModeSignupBtn');
+    const loginBtn = document.getElementById('authModeLoginBtn');
+    const submitBtn = document.getElementById('authSubmitBtn');
+    const pwInput = document.getElementById('authPasswordInput');
+    const helperText = document.getElementById('authHelperText');
+
+    if (mode === 'signup') {
+        signupBtn.className = 'py-2 rounded-lg bg-[#667700] dark:bg-[#9bb300] text-white transition';
+        loginBtn.className = 'py-2 rounded-lg text-gray-500 dark:text-gray-400 transition';
+        submitBtn.textContent = '이메일로 회원가입';
+        pwInput.placeholder = '4자 이상 비밀번호를 입력하세요';
+        helperText.textContent = '이메일과 비밀번호를 입력해 새 계정을 등록하세요.';
     } else {
-        locText.textContent = '위치 서비스를 지원하지 않음';
+        loginBtn.className = 'py-2 rounded-lg bg-[#667700] dark:bg-[#9bb300] text-white transition';
+        signupBtn.className = 'py-2 rounded-lg text-gray-500 dark:text-gray-400 transition';
+        submitBtn.textContent = '로그인';
+        pwInput.placeholder = '비밀번호를 입력하세요';
+        helperText.textContent = '가입한 이메일과 비밀번호로 로그인하세요.';
+    }
+}
+
+function submitAuthForm() {
+    const emailInput = document.getElementById('authEmailInput');
+    const pwInput = document.getElementById('authPasswordInput');
+    const email = (emailInput.value || '').trim().toLowerCase();
+    const password = pwInput.value || '';
+
+    if (!email || !email.includes('@')) {
+        showToast('올바른 이메일 주소를 입력해 주세요.');
+        emailInput.focus();
+        return;
+    }
+    if (password.length < 4) {
+        showToast('비밀번호는 4자 이상으로 설정해 주세요.');
+        pwInput.focus();
+        return;
+    }
+
+    const existingUser = appState.auth.users.find(u => u.email === email);
+
+    if (authMode === 'signup') {
+        if (existingUser) {
+            showToast('이미 가입된 이메일입니다. 로그인 탭을 눌러 로그인해 주세요.');
+            return;
+        }
+        appState.auth.users.push({ email, password });
+        appState.auth.currentUserEmail = email;
+        saveState();
+        renderAuthUI();
+        emailInput.value = '';
+        pwInput.value = '';
+        showToast(`${email} 회원가입이 완료되었습니다!`);
+    } else {
+        if (!existingUser || existingUser.password !== password) {
+            showToast('이메일 또는 비밀번호가 일치하지 않습니다.');
+            return;
+        }
+        appState.auth.currentUserEmail = email;
+        saveState();
+        renderAuthUI();
+        emailInput.value = '';
+        pwInput.value = '';
+        showToast(`${email} 님 로그인되었습니다.`);
+    }
+}
+
+function logoutAccount() {
+    appState.auth.currentUserEmail = null;
+    saveState();
+    renderAuthUI();
+    showToast('로그아웃되었습니다.');
+}
+
+function renderAuthUI() {
+    const loggedOutView = document.getElementById('authLoggedOutView');
+    const loggedInView = document.getElementById('authLoggedInView');
+    const profileName = document.getElementById('profileName');
+    const profileSubText = document.getElementById('profileSubText');
+    const profileAvatar = document.getElementById('profileAvatar');
+    const loggedInEmailText = document.getElementById('loggedInEmailText');
+
+    if (!loggedOutView || !loggedInView) return;
+
+    const currentEmail = appState.auth.currentUserEmail;
+    if (currentEmail) {
+        loggedOutView.classList.add('hidden');
+        loggedInView.classList.remove('hidden');
+        loggedInEmailText.textContent = currentEmail;
+        profileName.textContent = currentEmail.split('@')[0];
+        profileSubText.textContent = currentEmail;
+        profileAvatar.textContent = currentEmail.charAt(0).toUpperCase();
+    } else {
+        loggedOutView.classList.remove('hidden');
+        loggedInView.classList.add('hidden');
+        profileName.textContent = 'pinote 게스트';
+        profileSubText.textContent = '이메일로 회원가입하거나 로그인해 보세요';
+        profileAvatar.textContent = 'P';
+    }
+}
+
+// 탭 전환
+function switchTab(tabName) {
+    document.querySelectorAll('.tab-content').forEach(sec => sec.classList.add('hidden'));
+    const target = document.getElementById(`tab-${tabName}`);
+    if (target) target.classList.remove('hidden');
+
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.classList.remove('text-[#667700]', 'dark:text-[#9bb300]', 'font-bold');
+        btn.classList.add('text-gray-400', 'font-medium');
+    });
+    const activeBtn = document.getElementById(`nav-${tabName}`);
+    if (activeBtn) {
+        activeBtn.classList.remove('text-gray-400', 'font-medium');
+        activeBtn.classList.add('text-[#667700]', 'dark:text-[#9bb300]', 'font-bold');
+    }
+
+    const dropdown = document.getElementById('moreDropdown');
+    if (dropdown) dropdown.classList.add('hidden');
+    renderAll();
+}
+
+// 지도 & 위치 제어
+function updateMapIframe(lat, lng, queryOverride = null) {
+    const iframe = document.getElementById('googleMapFrame');
+    if (!iframe) return;
+    const query = queryOverride ? encodeURIComponent(queryOverride) : `${lat},${lng}`;
+    iframe.src = `https://maps.google.com/maps?q=${query}&z=16&output=embed`;
+}
+
+function openExternalGoogleMap() {
+    const url = `https://www.google.com/maps/search/?api=1&query=${currentCoords.lat},${currentCoords.lng}`;
+    window.open(url, '_blank', 'noopener,noreferrer');
+}
+
+function toggleMapFullscreen() {
+    const wrapper = document.getElementById('mapCardWrapper');
+    const label = document.getElementById('fullscreenLabel');
+    const icon = document.getElementById('fullscreenIcon');
+    if (!wrapper) return;
+
+    isMapFullscreen = !isMapFullscreen;
+    if (isMapFullscreen) {
+        wrapper.classList.add('is-fullscreen');
+        if (label) label.textContent = '닫기';
+        if (icon) icon.textContent = '✕';
+    } else {
+        wrapper.classList.remove('is-fullscreen');
+        if (label) label.textContent = '전체화면';
+        if (icon) icon.textContent = '⛶';
     }
 }
 
 function recenterMap() {
-    updateGoogleMapFrame(currentCoords.lat, currentCoords.lng);
-    updateRadiusCircleVisual(appState.settings.alertRadius);
-    showToast('현재 내 위치 기준으로 지도를 맞췄습니다.');
+    updateMapIframe(currentCoords.lat, currentCoords.lng);
+    showToast('현재 위치로 지도를 맞췄습니다.');
 }
 
-// 알람 배너 띄우기
-function triggerGpsAlert(brand, items, storeDetailName = '') {
-    document.getElementById('alertRadiusText').textContent = appState.settings.alertRadius;
-    document.getElementById('alertTitle').textContent = storeDetailName
-        ? `'${storeDetailName}' 근처입니다!`
-        : `'${brand}' 매장 근처입니다!`;
-    document.getElementById('alertItems').textContent = `구매할 물건: ${items}`;
-    document.getElementById('gpsAlertBanner').classList.remove('hidden');
-
-    if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+function updateRadiusLabels(radius) {
+    const mapBadge = document.getElementById('mapBadgeRadius');
+    const simLabel = document.getElementById('simRadiusLabel');
+    const circle = document.getElementById('radiusCircleEl');
+    if (mapBadge) mapBadge.textContent = radius;
+    if (simLabel) simLabel.textContent = radius;
+    if (circle) {
+        const size = Math.min(140, Math.max(52, 48 + Number(radius) * 0.4));
+        circle.style.width = `${size}px`;
+        circle.style.height = `${size}px`;
+    }
 }
 
-function closeGpsAlert() {
-    document.getElementById('gpsAlertBanner').classList.add('hidden');
-}
-
-// 화면 렌더링
+// 메모 렌더링 & 조작
 function renderAll() {
-    renderHomeList();
+    renderMemoList();
     renderPlacesList();
     renderCompletedList();
 }
 
-function renderHomeList() {
+function renderMemoList() {
     const container = document.getElementById('memoListContainer');
+    if (!container) return;
     const activeMemos = appState.memos.filter(m => !m.completed);
 
     if (activeMemos.length === 0) {
         container.innerHTML = `
-            <div class="text-center py-10 opacity-60">
-                <p class="text-2xl mb-1.5">📝</p>
-                <p class="text-sm font-medium">등록된 쇼핑 메모가 없습니다.</p>
-                <p class="text-xs mt-1">우측 상단 + 버튼을 눌러 브랜드와 살 물건을 적어보세요!</p>
-            </div>
-        `;
+            <div class="text-center py-10 text-gray-400 text-sm border border-dashed border-gray-200 dark:border-neutral-800 rounded-2xl">
+                등록된 메모가 없습니다.<br>상단 <b>+</b> 버튼으로 위치 메모를 추가해 보세요!
+            </div>`;
         return;
     }
 
     container.innerHTML = activeMemos.map(memo => `
         <div class="flex items-center justify-between p-3.5 rounded-2xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-800/40 transition">
-            <label class="flex items-center gap-3 cursor-pointer flex-1">
-                <input type="checkbox" class="custom-checkbox" onchange="toggleMemoComplete(${memo.id})">
-                <div>
-                    <span class="inline-block text-[11px] font-bold px-2 py-0.5 rounded-md bg-[#667700] dark:bg-[#9bb300] text-white mb-0.5">
-                        ${escapeHtml(memo.brand)}
-                    </span>
-                    <p class="text-sm font-medium text-gray-900 dark:text-gray-100">${escapeHtml(memo.item)}</p>
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+                <input type="checkbox" class="custom-checkbox" ${memo.selected ? 'checked' : ''} onchange="toggleMemoCheck(${memo.id})">
+                <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs font-bold px-2 py-0.5 rounded-md bg-[#667700]/15 dark:bg-[#9bb300]/20 text-[#667700] dark:text-[#b4d100] shrink-0">${escapeHtml(memo.brand)}</span>
+                        <span class="text-xs text-gray-400">${escapeHtml(memo.createdAt)}</span>
+                    </div>
+                    <p class="font-semibold text-sm mt-1 truncate ${memo.selected ? 'line-through text-gray-400' : ''}">${escapeHtml(memo.item)}</p>
                 </div>
-            </label>
+            </div>
             ${isEditMode ? `
-                <button type="button" onclick="deleteSingleMemo(${memo.id})" class="ml-2 px-2.5 py-1.5 rounded-lg bg-red-100 dark:bg-red-900/40 text-red-600 dark:text-red-400 text-xs font-bold">
+                <button type="button" onclick="deleteSingleMemo(${memo.id})" class="ml-2 px-2.5 py-1.5 rounded-lg bg-red-500/10 text-red-500 text-xs font-bold hover:bg-red-500/20">
                     삭제
-                </button>
-            ` : ''}
-        </div>
-    `).join('');
+                </button>` : ''}
+        </div>`).join('');
 }
 
+function toggleMemoCheck(id) {
+    const memo = appState.memos.find(m => m.id === id);
+    if (!memo) return;
+    memo.selected = !memo.selected;
+    if (memo.selected) {
+        memo.completed = true;
+        appState.completedHistory.unshift({
+            id: Date.now(),
+            brand: memo.brand,
+            item: memo.item,
+            completedAt: '방금 전'
+        });
+        showToast(`'${memo.brand} - ${memo.item}' 완료 목록으로 이동됨`);
+    }
+    saveState();
+    renderAll();
+}
+
+function toggleMoreMenu() {
+    const menu = document.getElementById('moreDropdown');
+    if (menu) menu.classList.toggle('hidden');
+}
+
+function checkAllMemos() {
+    const active = appState.memos.filter(m => !m.completed);
+    active.forEach(m => {
+        m.selected = true;
+        m.completed = true;
+        appState.completedHistory.unshift({
+            id: Date.now() + Math.random(),
+            brand: m.brand,
+            item: m.item,
+            completedAt: '방금 전'
+        });
+    });
+    saveState();
+    document.getElementById('moreDropdown').classList.add('hidden');
+    renderAll();
+    showToast('모든 메모를 완료 처리했습니다.');
+}
+
+function copyAllMemos() {
+    const active = appState.memos.filter(m => !m.completed);
+    if (active.length === 0) {
+        showToast('복사할 메모가 없습니다.');
+        return;
+    }
+    const text = active.map(m => `[${m.brand}] ${m.item}`).join('\n');
+    const temp = document.createElement('textarea');
+    temp.value = text;
+    document.body.appendChild(temp);
+    temp.select();
+    try {
+        document.execCommand('copy');
+        showToast('메모 리스트가 복사되었습니다.');
+    } catch (err) {
+        showToast('복사에 실패했습니다.');
+    }
+    document.body.removeChild(temp);
+    document.getElementById('moreDropdown').classList.add('hidden');
+}
+
+function deleteSelectedOrAll() {
+    appState.memos = appState.memos.filter(m => !m.completed);
+    saveState();
+    document.getElementById('moreDropdown').classList.add('hidden');
+    renderAll();
+    showToast('목록이 정리되었습니다.');
+}
+
+function toggleEditMode() {
+    isEditMode = !isEditMode;
+    const btn = document.getElementById('editModeBtn');
+    const text = document.getElementById('editModeText');
+    if (isEditMode) {
+        btn.classList.add('bg-[#667700]', 'dark:bg-[#9bb300]', 'text-white');
+        text.textContent = '편집 완료';
+    } else {
+        btn.classList.remove('bg-[#667700]', 'dark:bg-[#9bb300]', 'text-white');
+        text.textContent = '목록 편집';
+    }
+    renderMemoList();
+}
+
+function deleteSingleMemo(id) {
+    appState.memos = appState.memos.filter(m => m.id !== id);
+    saveState();
+    renderAll();
+    showToast('메모가 삭제되었습니다.');
+}
+
+function updateAlertRadius(val) {
+    const radius = Number(val) || 20;
+    appState.settings.alertRadius = radius;
+    saveState();
+    updateRadiusLabels(radius);
+    alertedBrands.clear();
+    showToast(`알람 범위가 ${radius}m 이내로 설정되었습니다.`);
+}
+
+// 장소 탭
 function renderPlacesList() {
     const container = document.getElementById('placesListContainer');
+    if (!container) return;
     const activeMemos = appState.memos.filter(m => !m.completed);
-    const brandGroups = {};
+    const brandMap = {};
+
     activeMemos.forEach(m => {
-        if (!brandGroups[m.brand]) brandGroups[m.brand] = [];
-        brandGroups[m.brand].push(m.item);
+        if (!brandMap[m.brand]) brandMap[m.brand] = [];
+        brandMap[m.brand].push(m.item);
     });
 
-    const brands = Object.keys(brandGroups);
+    const brands = Object.keys(brandMap);
     if (brands.length === 0) {
-        container.innerHTML = `<p class="text-center text-sm opacity-60 py-10">현재 알림 대기 중인 브랜드가 없습니다.</p>`;
+        container.innerHTML = `<div class="text-center py-10 text-gray-400 text-sm">등록된 브랜드 장소가 없습니다.</div>`;
         return;
     }
 
     container.innerHTML = brands.map(brand => `
-        <div onclick="focusBrandOnMap('${escapeHtml(brand)}')" class="p-4 rounded-2xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-800/40 flex items-center justify-between cursor-pointer hover:border-[#667700] dark:hover:border-[#9bb300] transition">
-            <div>
-                <div class="flex items-center gap-2">
-                    <span class="text-lg">🏪</span>
-                    <h3 class="font-bold text-base">${escapeHtml(brand)}</h3>
+        <div onclick="focusBrandOnMap('${escapeAttr(brand)}')" class="cursor-pointer p-4 rounded-2xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-800/40 hover:border-[#667700] dark:hover:border-[#9bb300] transition">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <span class="text-xl">🏪</span>
+                    <div>
+                        <h3 class="font-bold text-base">${escapeHtml(brand)}</h3>
+                        <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">구매 예정: ${escapeHtml(brandMap[brand].join(', '))}</p>
+                    </div>
                 </div>
-                <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">대기 품목: ${escapeHtml(brandGroups[brand].join(', '))}</p>
+                <span class="text-xs font-bold text-[#667700] dark:text-[#9bb300]">반경 ${appState.settings.alertRadius}m</span>
             </div>
-            <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-[#667700] dark:bg-[#9bb300] text-white">
-                지도 열기 ↗
-            </span>
-        </div>
-    `).join('');
+        </div>`).join('');
 }
 
 function focusBrandOnMap(brand) {
-    updateGoogleMapFrame(currentCoords.lat, currentCoords.lng, `${brand} 석현동`);
-    openExternalGoogleMap(`${brand} 석현동`);
-    showToast(`Google 지도에서 '${brand}' 위치를 엽니다.`);
+    switchTab('home');
+    updateMapIframe(currentCoords.lat, currentCoords.lng, `${brand}`);
+    showToast(`지도에서 '${brand}' 위치를 검색했습니다.`);
 }
 
+// 완료 탭
 function renderCompletedList() {
     const container = document.getElementById('completedListContainer');
-    const completedMemos = appState.memos.filter(m => m.completed);
-
-    if (completedMemos.length === 0) {
-        container.innerHTML = `<p class="text-center text-sm opacity-60 py-10">아직 구매 완료된 항목이 없습니다.</p>`;
+    if (!container) return;
+    if (appState.completedHistory.length === 0) {
+        container.innerHTML = `<div class="text-center py-10 text-gray-400 text-sm">아직 완료된 구매 내역이 없습니다.</div>`;
         return;
     }
 
-    container.innerHTML = completedMemos.map(memo => `
-        <div class="flex items-center justify-between p-3.5 rounded-2xl border border-gray-200 dark:border-neutral-800 opacity-75">
-            <label class="flex items-center gap-3 cursor-pointer flex-1">
-                <input type="checkbox" checked class="custom-checkbox" onchange="toggleMemoComplete(${memo.id})">
-                <div>
-                    <span class="text-xs font-bold text-gray-500 dark:text-gray-400">${escapeHtml(memo.brand)}</span>
-                    <p class="text-sm line-through text-gray-400">${escapeHtml(memo.item)}</p>
-                </div>
-            </label>
-            <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-gray-200 dark:bg-neutral-700 text-gray-600 dark:text-gray-300">구매완료</span>
-        </div>
-    `).join('');
+    container.innerHTML = appState.completedHistory.map(item => `
+        <div class="p-3.5 rounded-2xl border border-gray-200 dark:border-neutral-800 bg-gray-50 dark:bg-neutral-800/30 flex items-center justify-between">
+            <div>
+                <span class="text-xs font-bold text-[#667700] dark:text-[#b4d100]">${escapeHtml(item.brand)}</span>
+                <p class="font-semibold text-sm line-through text-gray-500 dark:text-gray-400">${escapeHtml(item.item)}</p>
+            </div>
+            <span class="text-xs text-gray-400">${escapeHtml(item.completedAt)}</span>
+        </div>`).join('');
 }
 
-function toggleMemoComplete(id) {
-    const memo = appState.memos.find(m => m.id === id);
-    if (memo) {
-        memo.completed = !memo.completed;
-        saveState();
-        renderAll();
-        showToast(memo.completed ? `'${memo.item}' 구매 완료 처리!` : `'${memo.item}' 리스트로 복원됨`);
-    }
+function clearCompletedMemos() {
+    appState.completedHistory = [];
+    saveState();
+    renderCompletedList();
+    showToast('완료 기록이 비워졌습니다.');
 }
 
-// 새 메모 모달
+// 새 메모 추가 모달
 function openAddModal() {
     document.getElementById('addMemoModal').classList.remove('hidden');
     document.getElementById('inputBrand').focus();
@@ -258,182 +490,101 @@ function saveNewMemo() {
     const brand = document.getElementById('inputBrand').value.trim();
     const item = document.getElementById('inputItem').value.trim();
 
-    if (!brand || !item) {
-        showToast('브랜드 이름과 살 물건을 모두 입력해 주세요.');
+    if (!brand) {
+        showToast('브랜드 / 가게 이름을 입력해 주세요.');
+        return;
+    }
+    if (!item) {
+        showToast('살 물건을 입력해 주세요.');
         return;
     }
 
     appState.memos.unshift({
         id: Date.now(),
-        brand: brand,
-        item: item,
+        brand,
+        item,
         completed: false,
-        createdAt: new Date().toISOString().split('T')[0]
+        selected: false,
+        createdAt: '방금 전'
     });
 
     saveState();
-    renderAll();
     closeAddModal();
-    showToast(`'${brand} - ${item}' 등록 완료!`);
-}
-
-// 점 세개(...) 메뉴
-function toggleMoreMenu() {
-    document.getElementById('moreDropdown').classList.toggle('hidden');
-}
-
-document.addEventListener('click', (e) => {
-    const btn = document.getElementById('moreMenuBtn');
-    const menu = document.getElementById('moreDropdown');
-    if (btn && menu && !btn.contains(e.target) && !menu.contains(e.target)) {
-        menu.classList.add('hidden');
-    }
-});
-
-function checkAllMemos() {
-    appState.memos.forEach(m => { if (!m.completed) m.completed = true; });
-    saveState();
     renderAll();
-    toggleMoreMenu();
-    showToast('모든 항목을 구매 완료 처리했습니다.');
+    showToast(`'${brand}' 메모가 추가되었습니다!`);
 }
 
-function copyAllMemos() {
-    const activeMemos = appState.memos.filter(m => !m.completed);
-    if (activeMemos.length === 0) {
-        showToast('복사할 메모가 없습니다.');
-        toggleMoreMenu();
+// GPS 위치 추적 & 근접 알람
+function initGeolocation() {
+    const locText = document.getElementById('currentLocationText');
+    if (!navigator.geolocation) {
+        if (locText) locText.textContent = '목포시 석현동 부근 (기본 위치)';
         return;
     }
-    const text = activeMemos.map(m => `[${m.brand}] ${m.item}`).join('\n');
-    const textarea = document.createElement('textarea');
-    textarea.value = text;
-    document.body.appendChild(textarea);
-    textarea.select();
-    document.execCommand('copy');
-    document.body.removeChild(textarea);
-    toggleMoreMenu();
-    showToast('리스트가 복사되었습니다!');
+
+    navigator.geolocation.watchPosition(
+        (pos) => {
+            currentCoords = {
+                lat: pos.coords.latitude,
+                lng: pos.coords.longitude
+            };
+            if (locText) {
+                locText.textContent = `현위치 (${currentCoords.lat.toFixed(4)}, ${currentCoords.lng.toFixed(4)})`;
+            }
+            updateMapIframe(currentCoords.lat, currentCoords.lng);
+        },
+        () => {
+            if (locText) {
+                locText.textContent = '목포시 석현동 부근 (기본 위치)';
+            }
+        },
+        { enableHighAccuracy: true, maximumAge: 10000, timeout: 8000 }
+    );
 }
 
-function deleteSelectedOrAll() {
-    appState.memos = appState.memos.filter(m => m.completed);
-    saveState();
-    renderAll();
-    toggleMoreMenu();
-    showToast('리스트의 메모가 모두 삭제되었습니다.');
-}
-
-// 목록 편집
-function toggleEditMode() {
-    isEditMode = !isEditMode;
-    const btn = document.getElementById('editModeBtn');
-    const text = document.getElementById('editModeText');
-    if (isEditMode) {
-        btn.classList.add('bg-[#667700]', 'dark:bg-[#9bb300]', 'text-white');
-        text.textContent = '편집 완료';
-    } else {
-        btn.classList.remove('bg-[#667700]', 'dark:bg-[#9bb300]', 'text-white');
-        text.textContent = '목록 편집';
-    }
-    renderHomeList();
-}
-
-function deleteSingleMemo(id) {
-    appState.memos = appState.memos.filter(m => m.id !== id);
-    saveState();
-    renderAll();
-    showToast('메모가 삭제되었습니다.');
-}
-
-function clearCompletedMemos() {
-    appState.memos = appState.memos.filter(m => !m.completed);
-    saveState();
-    renderAll();
-    showToast('완료 기록을 모두 비웠습니다.');
-}
-
-// 알람 범위 업데이트 (지도 원 반경도 즉시 연동)
-function updateAlertRadius(val) {
-    const num = parseInt(val, 10);
-    appState.settings.alertRadius = num;
-    document.getElementById('simRadiusLabel').textContent = num;
-    document.getElementById('mapBadgeRadius').textContent = num;
-    updateRadiusCircleVisual(num);
-    alertedBrands.clear();
-    saveState();
-    renderPlacesList();
-    showToast(`알람 반경이 ${num}m 이내로 변경되었습니다.`);
-}
-
-// 시뮬레이션 테스트
 function simulatePassingStore() {
     const activeMemos = appState.memos.filter(m => !m.completed);
     if (activeMemos.length === 0) {
-        showToast('먼저 메모를 추가해 주세요!');
+        showToast('알람을 테스트할 미완료 메모가 없습니다.');
         return;
     }
-    const targetBrand = activeMemos[0].brand;
-    const items = activeMemos.filter(m => m.brand === targetBrand).map(m => m.item).join(', ');
-    triggerGpsAlert(targetBrand, items);
+    const target = activeMemos[0];
+    const sameBrandItems = activeMemos.filter(m => m.brand === target.brand).map(m => m.item);
+    triggerProximityAlert(target.brand, sameBrandItems.join(', '));
 }
 
-// 하단 탭 전환
-function switchTab(tabName) {
-    document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
-    document.getElementById(`tab-${tabName}`).classList.remove('hidden');
-
-    document.querySelectorAll('.nav-btn').forEach(btn => {
-        btn.classList.remove('text-[#667700]', 'dark:text-[#9bb300]', 'font-bold');
-        btn.classList.add('text-gray-400', 'font-medium');
-    });
-
-    const activeNav = document.getElementById(`nav-${tabName}`);
-    activeNav.classList.remove('text-gray-400', 'font-medium');
-    activeNav.classList.add('text-[#667700]', 'dark:text-[#9bb300]', 'font-bold');
+function triggerProximityAlert(brand, itemsText) {
+    const banner = document.getElementById('gpsAlertBanner');
+    document.getElementById('alertRadiusText').textContent = appState.settings.alertRadius;
+    document.getElementById('alertTitle').textContent = `${brand} 근처입니다!`;
+    document.getElementById('alertItems').textContent = `구매할 물건: ${itemsText}`;
+    banner.classList.remove('hidden');
 }
 
-// 다크모드 & 시스템모드 적용
-function setThemeMode(mode) {
-    appState.settings.themeMode = mode;
-    saveState();
-    applyTheme(mode);
-    showToast(mode === 'dark' ? '다크 모드가 적용되었습니다.' : '시스템 모드가 적용되었습니다.');
-}
-
-function applyTheme(mode) {
-    const htmlEl = document.documentElement;
-    const sysBtn = document.getElementById('themeSystemBtn');
-    const darkBtn = document.getElementById('themeDarkBtn');
-
-    const isDark = mode === 'dark'
-        ? true
-        : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
-
-    if (isDark) {
-        htmlEl.classList.add('dark');
-    } else {
-        htmlEl.classList.remove('dark');
-    }
-
-    if (mode === 'dark') {
-        darkBtn.className = 'p-4 rounded-2xl border-2 border-[#9bb300] bg-[#9bb300]/15 flex flex-col items-center justify-center gap-1.5 transition font-bold text-sm';
-        sysBtn.className = 'p-4 rounded-2xl border-2 border-gray-200 dark:border-neutral-700 flex flex-col items-center justify-center gap-1.5 transition font-bold text-sm opacity-70';
-    } else {
-        sysBtn.className = 'p-4 rounded-2xl border-2 border-[#667700] dark:border-[#9bb300] bg-[#667700]/10 flex flex-col items-center justify-center gap-1.5 transition font-bold text-sm';
-        darkBtn.className = 'p-4 rounded-2xl border-2 border-gray-200 dark:border-neutral-700 flex flex-col items-center justify-center gap-1.5 transition font-bold text-sm opacity-70';
-    }
+function closeGpsAlert() {
+    document.getElementById('gpsAlertBanner').classList.add('hidden');
 }
 
 function showToast(msg) {
     const toast = document.getElementById('toastMsg');
+    if (!toast) return;
     toast.textContent = msg;
     toast.classList.remove('hidden');
-    setTimeout(() => toast.classList.add('hidden'), 2500);
+    clearTimeout(window.__toastTimer);
+    window.__toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+    }, 2400);
 }
 
-function escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
+function escapeHtml(str) {
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
 }
+
+function escapeAttr(str) {
+    return String(str).replace(/'/g, "\\'");
+}
+```
