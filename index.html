@@ -1,11 +1,9 @@
-```html
 <!DOCTYPE html>
 <html lang="ko">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>pinote - 위치 기반 메모</title>
-    <!-- Tailwind CSS 로드 (class 기반 다크모드 활성화) -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
@@ -19,14 +17,11 @@
             }
         };
     </script>
-    <!-- Google Fonts: Inter & Noto Sans KR -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
-    <!-- 분리된 CSS 파일 연결 -->
     <link rel="stylesheet" href="style.css">
 </head>
 <body class="bg-gray-100 dark:bg-neutral-950 text-gray-900 dark:text-gray-100 transition-colors duration-300">
 
-    <!-- 모바일 앱 비율 컨테이너 -->
     <div class="max-w-[480px] min-h-screen mx-auto bg-white dark:bg-neutral-900 shadow-2xl flex flex-col relative transition-colors duration-300">
 
         <!-- GPS 근접 알람 배너 -->
@@ -46,14 +41,12 @@
             </div>
         </div>
 
-        <!-- 상단 헤더 영역 -->
+        <!-- 상단 헤더 -->
         <header class="pt-6 pb-4 px-5 border-b border-gray-100 dark:border-neutral-800">
-            <!-- 맨 위 정 가운데 로고 -->
             <div class="flex items-center justify-center mb-3">
                 <h1 class="text-2xl font-extrabold tracking-tight text-[#667700] dark:text-[#9bb300]">pinote</h1>
             </div>
 
-            <!-- 로고 바로 밑: 왼쪽 현재 위치 텍스트 / 오른쪽 새 메모 플러스(+) 버튼 -->
             <div class="flex items-center justify-between gap-2">
                 <div class="flex items-center gap-1.5 text-xs sm:text-sm font-medium text-gray-400 dark:text-gray-400 truncate">
                     <svg class="w-4 h-4 shrink-0 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -71,13 +64,11 @@
             </div>
         </header>
 
-        <!-- 메인 콘텐츠 영역 -->
+        <!-- 메인 콘텐츠 -->
         <main class="flex-1 px-5 pt-4 pb-28 overflow-y-auto">
 
-            <!-- [탭 1: 홈 화면] -->
+            <!-- [탭 1: 홈] -->
             <section id="tab-home" class="tab-content">
-
-                <!-- 지도 카드 + 오른쪽 구글 지도 열기 버튼 -->
                 <div id="mapCardWrapper" class="map-card-wrapper mb-4 rounded-2xl border border-gray-200 dark:border-neutral-800 overflow-hidden bg-white dark:bg-neutral-900 shadow-xs relative">
                     <div class="flex items-center justify-between px-3.5 py-2 bg-gray-50 dark:bg-neutral-800/80 border-b border-gray-200 dark:border-neutral-800">
                         <div class="flex items-center gap-1.5 text-xs font-bold text-gray-700 dark:text-gray-200">
@@ -106,7 +97,6 @@
                             src="https://maps.google.com/maps?q=34.8118,126.3922&z=16&output=embed">
                         </iframe>
 
-                        <!-- 현재 위치 & 알람 반경 원 시각화 -->
                         <div class="pointer-events-none absolute inset-0 flex items-center justify-center z-10">
                             <div id="radiusCircleEl" class="rounded-full border-2 border-[#667700]/80 dark:border-[#9bb300]/80 bg-[#667700]/15 dark:bg-[#9bb300]/15 transition-all duration-300 flex items-center justify-center" style="width: 84px; height: 84px;">
                                 <div class="w-3.5 h-3.5 rounded-full bg-blue-500 border-2 border-white shadow-md"></div>
@@ -124,7 +114,6 @@
                     </div>
                 </div>
 
-                <!-- 홈화면 중앙: '리스트' 글씨 & 점 세개(...) 더보기 메뉴 -->
                 <div class="relative flex items-center justify-center mb-4 pb-2.5 border-b border-gray-200 dark:border-neutral-800">
                     <h2 class="text-base font-bold tracking-wide">리스트</h2>
 
@@ -149,10 +138,8 @@
                     </div>
                 </div>
 
-                <!-- 체크 가능한 메모 리스트 영역 -->
                 <div id="memoListContainer" class="space-y-2.5 min-h-[180px]"></div>
 
-                <!-- 리스트 하단 컨트롤 바: 왼쪽(목록 편집) / 오른쪽(알람 범위 설정) -->
                 <div class="mt-5 pt-4 border-t border-gray-200 dark:border-neutral-800 flex items-center justify-between text-xs sm:text-sm">
                     <button type="button" id="editModeBtn" onclick="toggleEditMode()" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl font-semibold border border-[#667700] dark:border-[#9bb300] text-[#667700] dark:text-[#9bb300] transition">
                         <span>✏️</span>
@@ -170,7 +157,6 @@
                     </div>
                 </div>
 
-                <!-- GPS 근접 알람 테스트용 시뮬레이션 버튼 -->
                 <div class="mt-5 p-3.5 rounded-2xl border border-dashed border-[#667700]/50 dark:border-[#9bb300]/50 bg-[#667700]/5 dark:bg-[#9bb300]/10 text-center">
                     <p class="text-xs text-gray-500 dark:text-gray-400 mb-2">💡 실제 매장 근처를 지나가는 알람을 미리 테스트해 보세요!</p>
                     <button type="button" onclick="simulatePassingStore()" class="w-full py-2.5 px-4 rounded-xl bg-[#667700] dark:bg-[#9bb300] text-white font-bold text-sm shadow-xs hover:opacity-90 transition active:scale-[0.99]">
@@ -179,7 +165,7 @@
                 </div>
             </section>
 
-            <!-- [탭 2: 장소 화면] -->
+            <!-- [탭 2: 장소] -->
             <section id="tab-places" class="tab-content hidden">
                 <div class="mb-4 pb-3 border-b border-gray-200 dark:border-neutral-800 text-center">
                     <h2 class="text-lg font-bold">등록된 브랜드 장소</h2>
@@ -188,7 +174,7 @@
                 <div id="placesListContainer" class="space-y-3"></div>
             </section>
 
-            <!-- [탭 3: 완료 화면] -->
+            <!-- [탭 3: 완료] -->
             <section id="tab-completed" class="tab-content hidden">
                 <div class="flex items-center justify-between mb-4 pb-3 border-b border-gray-200 dark:border-neutral-800">
                     <h2 class="text-lg font-bold">구매 완료 목록</h2>
@@ -197,13 +183,12 @@
                 <div id="completedListContainer" class="space-y-3"></div>
             </section>
 
-            <!-- [탭 4: 마이페이지 - 이메일 회원가입 & 로그인] -->
+            <!-- [탭 4: 마이페이지] -->
             <section id="tab-mypage" class="tab-content hidden">
                 <div class="mb-5 pb-3 border-b border-gray-200 dark:border-neutral-800 text-center">
                     <h2 class="text-lg font-bold">마이페이지</h2>
                 </div>
 
-                <!-- 프로필 요약 카드 -->
                 <div class="p-4 rounded-2xl mb-5 flex items-center gap-4 border border-gray-200 dark:border-neutral-800 bg-gray-50 dark:bg-neutral-800/50">
                     <div id="profileAvatar" class="w-12 h-12 rounded-full bg-[#667700] dark:bg-[#9bb300] flex items-center justify-center text-white font-bold text-xl shrink-0">
                         P
@@ -214,7 +199,6 @@
                     </div>
                 </div>
 
-                <!-- 이메일 회원가입 / 로그인 박스 -->
                 <div class="p-4 rounded-2xl mb-6 border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-800/30">
                     <div id="authLoggedOutView">
                         <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-gray-100 dark:bg-neutral-900 mb-4 text-xs font-bold">
@@ -254,10 +238,8 @@
                     </div>
                 </div>
 
-                <!-- 화면 테마 설정 -->
                 <div class="space-y-3">
                     <h3 class="text-sm font-bold text-gray-500 dark:text-gray-400 px-1">화면 테마 설정</h3>
-
                     <div class="grid grid-cols-2 gap-3">
                         <button type="button" id="themeSystemBtn" onclick="setThemeMode('system')" class="p-4 rounded-2xl border-2 flex flex-col items-center justify-center gap-1.5 transition font-bold text-sm">
                             <span class="text-2xl">📱</span>
@@ -275,7 +257,7 @@
             </section>
         </main>
 
-        <!-- 하단 고정 네비게이션 바 -->
+        <!-- 하단 네비게이션 -->
         <nav class="fixed bottom-0 left-1/2 transform -translate-x-1/2 w-full max-w-[480px] bg-white dark:bg-neutral-900 border-t border-gray-200 dark:border-neutral-800 px-2 py-2 z-40 transition-colors duration-300">
             <div class="grid grid-cols-4 gap-1 text-center">
                 <button type="button" onclick="switchTab('home')" id="nav-home" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl font-bold text-xs text-[#667700] dark:text-[#9bb300] transition">
@@ -309,7 +291,7 @@
             </div>
         </nav>
 
-        <!-- 새 메모 추가 모달 -->
+        <!-- 새 메모 모달 -->
         <div id="addMemoModal" class="hidden fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 z-50">
             <div class="bg-white dark:bg-neutral-800 rounded-3xl w-full max-w-[400px] p-6 shadow-2xl text-gray-900 dark:text-gray-100">
                 <div class="flex items-center justify-between mb-4">
@@ -335,14 +317,12 @@
             </div>
         </div>
 
-        <!-- 토스트 알림 메시지 박스 -->
+        <!-- 토스트 알림 -->
         <div id="toastMsg" class="hidden fixed bottom-24 left-1/2 transform -translate-x-1/2 bg-gray-900/90 dark:bg-white/95 text-white dark:text-gray-900 text-xs font-medium px-4 py-2.5 rounded-full shadow-lg z-50 transition-opacity">
             메시지
         </div>
     </div>
 
-    <!-- 분리된 JS 파일 연결 -->
     <script src="app.js"></script>
 </body>
 </html>
-```
