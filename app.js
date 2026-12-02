@@ -1,4 +1,4 @@
-// 초기 샘플 데이터
+// 초기 데이터
 const initialJsonData = {
     settings: {
         alertRadius: 20,
@@ -11,16 +11,17 @@ const initialJsonData = {
     ]
 };
 
-let appState = JSON.parse(localStorage.getItem('pinote_split_data')) || initialJsonData;
+let appState = JSON.parse(localStorage.getItem('pinote_preview_data')) || initialJsonData;
 let isEditMode = false;
 let isMapFullscreen = false;
-let currentCoords = { lat: 34.8118, lng: 126.3922 };
+let currentCoords = { lat: 34.8118, lng: 126.3922 }; // 기본 좌표 (목포 석현동 부근)
+let alertedBrands = new Set();
 
 function saveState() {
-    localStorage.setItem('pinote_split_data', JSON.stringify(appState));
+    localStorage.setItem('pinote_preview_data', JSON.stringify(appState));
 }
 
-// 페이지 로드 시 초기화
+// 페이지 로드 초기화
 window.addEventListener('DOMContentLoaded', () => {
     try {
         applyTheme(appState.settings.themeMode);
@@ -32,19 +33,30 @@ window.addEventListener('DOMContentLoaded', () => {
         renderAll();
         startGeolocation();
     } catch (err) {
-        console.error('초기화 중 오류:', err);
+        console.error('초기화 오류:', err);
     }
 });
 
-// API 키 없이 Google 지도 iframe 좌표/검색어 갱신
+// 현재 좌표 또는 검색어에 맞춰 현위치 지도 화면 갱신
 function updateGoogleMapFrame(lat, lng, queryText = '') {
-    const frame = document.getElementById('googleMapFrame');
-    if (!frame) return;
-    const q = queryText ? encodeURIComponent(queryText) : `${lat},${lng}`;
-    frame.src = `https://maps.google.com/maps?q=${q}&z=16&output=embed`;
+    const iframe = document.getElementById('googleMapFrame');
+    if (!iframe) return;
+    const targetQuery = queryText
+        ? encodeURIComponent(queryText)
+        : `${Number(lat)},${Number(lng)}`;
+    iframe.src = `https://maps.google.com/maps?q=${targetQuery}&z=16&output=embed`;
 }
 
-// 모바일 전체화면 지도 토글
+// Google 지도 웹/앱으로 바로 이동
+function openExternalGoogleMap(queryText = '') {
+    const query = queryText
+        ? encodeURIComponent(queryText)
+        : `${currentCoords.lat},${currentCoords.lng}`;
+    const url = `https://www.google.com/maps/search/?api=1&query=${query}`;
+    window.open(url, '_blank', 'noopener,noreferrer');
+}
+
+// 지도 전체화면 토글 (모바일 화면 꽉 채우기)
 function toggleMapFullscreen() {
     isMapFullscreen = !isMapFullscreen;
     const wrapper = document.getElementById('mapCardWrapper');
@@ -64,7 +76,7 @@ function toggleMapFullscreen() {
     }
 }
 
-// 알람 반경(20m~200m) 원 크기 시각화 업데이트
+// 알람 반경(20m~200m)에 따른 원 크기 시각화 업데이트
 function updateRadiusCircleVisual(radiusMeters) {
     const circle = document.getElementById('radiusCircleEl');
     if (!circle) return;
@@ -73,7 +85,7 @@ function updateRadiusCircleVisual(radiusMeters) {
     circle.style.height = `${pxSize}px`;
 }
 
-// 실시간 GPS 위치 추적
+// 실시간 GPS 추적 시작
 function startGeolocation() {
     const locText = document.getElementById('currentLocationText');
     if ('geolocation' in navigator) {
@@ -99,10 +111,10 @@ function startGeolocation() {
 function recenterMap() {
     updateGoogleMapFrame(currentCoords.lat, currentCoords.lng);
     updateRadiusCircleVisual(appState.settings.alertRadius);
-    showToast('현재 내 위치로 지도를 맞췄습니다.');
+    showToast('현재 내 위치 기준으로 지도를 맞췄습니다.');
 }
 
-// 알람 배너 제어
+// 알람 배너 띄우기
 function triggerGpsAlert(brand, items, storeDetailName = '') {
     document.getElementById('alertRadiusText').textContent = appState.settings.alertRadius;
     document.getElementById('alertTitle').textContent = storeDetailName
@@ -118,7 +130,7 @@ function closeGpsAlert() {
     document.getElementById('gpsAlertBanner').classList.add('hidden');
 }
 
-// 리스트 렌더링
+// 화면 렌더링
 function renderAll() {
     renderHomeList();
     renderPlacesList();
@@ -185,16 +197,16 @@ function renderPlacesList() {
                 <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">대기 품목: ${escapeHtml(brandGroups[brand].join(', '))}</p>
             </div>
             <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-[#667700] dark:bg-[#9bb300] text-white">
-                지도 보기 ↗
+                지도 열기 ↗
             </span>
         </div>
     `).join('');
 }
 
 function focusBrandOnMap(brand) {
-    switchTab('home');
     updateGoogleMapFrame(currentCoords.lat, currentCoords.lng, `${brand} 석현동`);
-    showToast(`Google 지도에서 '${brand}' 위치를 확인합니다.`);
+    openExternalGoogleMap(`${brand} 석현동`);
+    showToast(`Google 지도에서 '${brand}' 위치를 엽니다.`);
 }
 
 function renderCompletedList() {
@@ -341,13 +353,14 @@ function clearCompletedMemos() {
     showToast('완료 기록을 모두 비웠습니다.');
 }
 
-// 알람 범위 업데이트
+// 알람 범위 업데이트 (지도 원 반경도 즉시 연동)
 function updateAlertRadius(val) {
     const num = parseInt(val, 10);
     appState.settings.alertRadius = num;
     document.getElementById('simRadiusLabel').textContent = num;
     document.getElementById('mapBadgeRadius').textContent = num;
     updateRadiusCircleVisual(num);
+    alertedBrands.clear();
     saveState();
     renderPlacesList();
     showToast(`알람 반경이 ${num}m 이내로 변경되었습니다.`);
