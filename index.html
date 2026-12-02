@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>pinote - 지나치지 않는 위치 기반 메모</title>
+    <!-- Tailwind CSS 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Noto Sans KR -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- 분리된 CSS 파일 연결 -->
+    <link rel="stylesheet" href="style.css">
+    <!-- Google Maps & Places API 연동 -->
+    <script src="https://maps.googleapis.com/maps/api/js?key=AIzaSyBdUHMUOktSQ-OIBHiSkFAfe7FSsNsZ8e0&libraries=places,geometry" async defer></script>
+</head>
+<body>
+
+    <div class="app-container">
+        
+        <!-- GPS 근접 알람 시뮬레이션 및 실제 감지 배너 -->
+        <div id="gpsAlertBanner" class="hidden fixed top-4 left-1/2 transform -translate-x-1/2 w-[92%] max-w-[440px] bg-white dark:bg-gray-800 border-2 border-[#667700] rounded-2xl p-4 shadow-2xl z-50 gps-alert-banner">
+            <div class="flex items-start justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-full bg-[#667700] text-white flex items-center justify-center text-xl shrink-0 animate-bounce">
+                        📍
+                    </div>
+                    <div>
+                        <p class="text-xs font-bold text-[#667700] uppercase tracking-wider">반경 <span id="alertRadiusText">20</span>m 이내 매장 감지!</p>
+                        <h4 id="alertTitle" class="font-bold text-gray-900 dark:text-white text-base">다이소 근처입니다!</h4>
+                        <p id="alertItems" class="text-sm text-gray-600 dark:text-gray-300 mt-0.5">구매할 물건: 실내화</p>
+                    </div>
+                </div>
+                <button onclick="closeGpsAlert()" class="text-gray-400 hover:text-gray-600 p-1 text-lg font-bold">✕</button>
+            </div>
+        </div>
+
+        <!-- 상단 헤더 영역 -->
+        <header class="pt-7 pb-5 px-6 text-center relative">
+            <!-- 정 가운데 로고 (앱 이름: pinote) -->
+            <div class="flex items-center justify-center gap-1.5 mb-2">
+                <span class="inline-block w-3 h-3 rounded-full bg-[#d4e157] animate-pulse"></span>
+                <h1 class="text-3xl font-extrabold tracking-tight" style="color: var(--text-header);">pinote</h1>
+            </div>
+
+            <!-- 로고 바로 밑: 현재 위치 표시 (옅은 회색) + 우측 플러스(+) 새 메모 버튼 -->
+            <div class="flex items-center justify-center gap-2 mt-1">
+                <div class="flex items-center gap-1 text-sm font-medium" style="color: var(--text-location);">
+                    <svg class="w-4 h-4 shrink-0 opacity-80" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                    </svg>
+                    <span id="currentLocationText">위치 확인 중...</span>
+                </div>
+
+                <!-- 새 메모 추가 플러스(+) 버튼 -->
+                <button onclick="openAddModal()" title="새 메모 추가" class="w-7 h-7 rounded-full border flex items-center justify-center transition active:scale-95 ml-1 hover:opacity-80" style="border-color: var(--accent-color); color: var(--accent-color);">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"></path>
+                    </svg>
+                </button>
+            </div>
+        </header>
+
+        <!-- 메인 콘텐츠 영역 (탭 전환 가능) -->
+        <main class="memo-card">
+            
+            <!-- [탭 1: 홈 화면] -->
+            <section id="tab-home" class="tab-content">
+                <!-- 중앙 상단: '리스트' 글씨 & 점 세개(...) 더보기 메뉴 -->
+                <div class="relative flex items-center justify-center mb-5 pb-3 border-b" style="border-color: var(--border-color);">
+                    <h2 class="text-lg font-bold tracking-wide">리스트</h2>
+                    
+                    <!-- 우측 점 세개(...) 버튼 -->
+                    <div class="absolute right-0">
+                        <button id="moreMenuBtn" onclick="toggleMoreMenu()" class="p-2 rounded-full hover:bg-gray-200/50 transition" aria-label="더보기 메뉴">
+                            <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                                <path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z"></path>
+                            </svg>
+                        </button>
+
+                        <!-- 점 세개(...) 숨김 드롭다운 메뉴: 삭제, 복사, 전체확인 -->
+                        <div id="moreDropdown" class="hidden absolute right-0 mt-1 w-32 rounded-xl shadow-lg bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 py-1.5 z-30 text-sm text-gray-800 dark:text-gray-100">
+                            <button onclick="checkAllMemos()" class="w-full text-left px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2">
+                                <span>✓</span> 전체확인
+                            </button>
+                            <button onclick="copyAllMemos()" class="w-full text-left px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2">
+                                <span>📋</span> 복사
+                            </button>
+                            <button onclick="deleteSelectedOrAll()" class="w-full text-left px-4 py-2 text-red-600 hover:bg-red-50 dark:hover:bg-gray-700 flex items-center gap-2">
+                                <span>🗑️</span> 삭제
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 체크 가능한 메모 리스트 박스 영역 -->
+                <div id="memoListContainer" class="space-y-3 min-h-[240px]"></div>
+
+                <!-- 리스트 박스 하단 컨트롤 바: 왼쪽(목록 편집) / 오른쪽(알람 범위 설정) -->
+                <div class="mt-6 pt-4 border-t flex items-center justify-between text-xs sm:text-sm" style="border-color: var(--border-color);">
+                    <!-- 왼쪽: 목록 편집 기능 -->
+                    <button id="editModeBtn" onclick="toggleEditMode()" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl font-semibold border transition" style="border-color: var(--accent-color); color: var(--accent-color);">
+                        <span>✏️</span>
+                        <span id="editModeText">목록 편집</span>
+                    </button>
+
+                    <!-- 오른쪽: 알람 범위 설정 기능 -->
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs font-medium" style="color: var(--text-sub);">알람 범위</span>
+                        <select id="radiusSelect" onchange="updateAlertRadius(this.value)" class="px-3 py-2 rounded-xl font-bold text-white cursor-pointer outline-none text-xs sm:text-sm" style="background-color: var(--accent-color);">
+                            <option value="20" selected>20m 이내</option>
+                            <option value="50">50m 이내</option>
+                            <option value="100">100m 이내</option>
+                            <option value="200">200m 이내</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- GPS 근접 알람 테스트용 시뮬레이션 버튼 -->
+                <div class="mt-6 p-3.5 rounded-2xl border border-dashed text-center" style="border-color: var(--accent-color); background-color: rgba(102, 119, 0, 0.06);">
+                    <p class="text-xs mb-2" style="color: var(--text-sub);">💡 실제 매장 근처를 지나가는 상황을 테스트해 보세요!</p>
+                    <button onclick="simulatePassingStore()" class="w-full py-2.5 px-4 rounded-xl text-white font-bold text-sm shadow-sm hover:opacity-90 transition active:scale-[0.99]" style="background-color: var(--accent-color);">
+                        🚶 등록된 브랜드 매장 반경 <span id="simRadiusLabel">20</span>m 지나가기 테스트
+                    </button>
+                </div>
+            </section>
+
+            <!-- [탭 2: 장소 화면] -->
+            <section id="tab-places" class="tab-content hidden">
+                <div class="mb-4 pb-3 border-b" style="border-color: var(--border-color);">
+                    <h2 class="text-lg font-bold text-center">등록된 브랜드 장소</h2>
+                    <p class="text-xs text-center mt-1" style="color: var(--text-sub);">전국 모든 해당 브랜드 매장 근처에서 알람이 울립니다</p>
+                </div>
+                <div id="placesListContainer" class="space-y-3"></div>
+            </section>
+
+            <!-- [탭 3: 완료 화면] -->
+            <section id="tab-completed" class="tab-content hidden">
+                <div class="flex items-center justify-between mb-4 pb-3 border-b" style="border-color: var(--border-color);">
+                    <h2 class="text-lg font-bold">구매 완료 목록</h2>
+                    <button onclick="clearCompletedMemos()" class="text-xs text-red-500 hover:underline font-medium">기록 비우기</button>
+                </div>
+                <div id="completedListContainer" class="space-y-3"></div>
+            </section>
+
+            <!-- [탭 4: 마이페이지] -->
+            <section id="tab-mypage" class="tab-content hidden">
+                <div class="mb-5 pb-3 border-b text-center" style="border-color: var(--border-color);">
+                    <h2 class="text-lg font-bold">마이페이지</h2>
+                </div>
+
+                <div class="p-4 rounded-2xl mb-6 flex items-center gap-4 border" style="border-color: var(--border-color);">
+                    <div class="w-12 h-12 rounded-full flex items-center justify-center text-white font-bold text-xl" style="background-color: var(--accent-color);">
+                        P
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-base">pinote 사용자</h3>
+                        <p class="text-xs" style="color: var(--text-sub);">브랜드 단위 GPS 지오펜싱 활성화됨</p>
+                    </div>
+                </div>
+
+                <div class="space-y-3">
+                    <h3 class="text-sm font-bold px-1" style="color: var(--text-sub);">화면 테마 설정</h3>
+                    
+                    <div class="grid grid-cols-2 gap-3">
+                        <button id="themeSystemBtn" onclick="setThemeMode('system')" class="p-4 rounded-2xl border-2 flex flex-col items-center justify-center gap-2 transition font-bold text-sm">
+                            <span class="text-2xl">📱</span>
+                            <span>시스템 모드</span>
+                            <span class="text-[11px] font-normal opacity-75">기기 설정에 맞춤</span>
+                        </button>
+
+                        <button id="themeDarkBtn" onclick="setThemeMode('dark')" class="p-4 rounded-2xl border-2 flex flex-col items-center justify-center gap-2 transition font-bold text-sm">
+                            <span class="text-2xl">🌙</span>
+                            <span>다크 모드</span>
+                            <span class="text-[11px] font-normal opacity-75">어두운 화면 테마</span>
+                        </button>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- 하단 고정 네비게이션 바 -->
+        <nav class="bottom-nav px-2 py-2">
+            <div class="grid grid-cols-4 gap-1 text-center">
+                <button onclick="switchTab('home')" id="nav-home" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl font-bold text-xs transition" style="color: var(--accent-color);">
+                    <svg class="w-6 h-6 mb-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path>
+                    </svg>
+                    <span>홈</span>
+                </button>
+
+                <button onclick="switchTab('places')" id="nav-places" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl font-medium text-xs text-gray-400 transition">
+                    <svg class="w-6 h-6 mb-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                    </svg>
+                    <span>장소</span>
+                </button>
+
+                <button onclick="switchTab('completed')" id="nav-completed" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl font-medium text-xs text-gray-400 transition">
+                    <svg class="w-6 h-6 mb-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                    </svg>
+                    <span>완료</span>
+                </button>
+
+                <button onclick="switchTab('mypage')" id="nav-mypage" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl font-medium text-xs text-gray-400 transition">
+                    <svg class="w-6 h-6 mb-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path>
+                    </svg>
+                    <span>마이페이지</span>
+                </button>
+            </div>
+        </nav>
+
+        <!-- 새 메모 추가 모달 -->
+        <div id="addMemoModal" class="hidden fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 z-50">
+            <div class="bg-white dark:bg-gray-800 rounded-3xl w-full max-w-[400px] p-6 shadow-2xl text-gray-900 dark:text-gray-100">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-lg font-bold">새 위치 메모 등록</h3>
+                    <button onclick="closeAddModal()" class="text-gray-400 hover:text-gray-600 text-xl">✕</button>
+                </div>
+
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-bold mb-1.5 text-gray-500">브랜드 / 가게 이름</label>
+                        <input type="text" id="inputBrand" placeholder="예: 다이소, 올리브영, CU편의점" class="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 dark:bg-gray-900 focus:outline-none focus:border-[#667700] text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold mb-1.5 text-gray-500">살 물건 (메모 내용)</label>
+                        <input type="text" id="inputItem" placeholder="예: 실내화, 건전지 AA" class="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 dark:bg-gray-900 focus:outline-none focus:border-[#667700] text-sm" onkeypress="if(event.key==='Enter') saveNewMemo()">
+                    </div>
+                </div>
+
+                <div class="mt-6 flex gap-2">
+                    <button onclick="closeAddModal()" class="flex-1 py-3 rounded-xl bg-gray-100 dark:bg-gray-700 font-bold text-sm">취소</button>
+                    <button onclick="saveNewMemo()" class="flex-1 py-3 rounded-xl text-white font-bold text-sm" style="background-color: #667700;">등록하기</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 토스트 알림 메시지 박스 -->
+        <div id="toastMsg" class="hidden fixed bottom-24 left-1/2 transform -translate-x-1/2 bg-gray-900/90 text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-lg z-50 transition-opacity">
+            메시지
+        </div>
+    </div>
+
+    <!-- 분리된 JS 파일 연결 -->
+    <script src="app.js"></script>
+</body>
+</html>
