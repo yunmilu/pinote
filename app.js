@@ -14,8 +14,8 @@ const initialJsonData = {
 // 앱 상태 관리 변수
 let appState = JSON.parse(localStorage.getItem('pinote_data')) || initialJsonData;
 let isEditMode = false;
-let currentCoords = null; // 현재 GPS 좌표 저장
-let alertedBrands = new Set(); // 중복 알람 방지용 기록
+let currentCoords = null;
+let alertedBrands = new Set();
 
 // 로컬 스토리지 저장 함수
 function saveState() {
@@ -23,13 +23,15 @@ function saveState() {
 }
 
 // 페이지 로드 시 초기화
-window.onload = function() {
+window.addEventListener('DOMContentLoaded', function() {
     initGeolocation();
     applyTheme(appState.settings.themeMode);
-    document.getElementById('radiusSelect').value = appState.settings.alertRadius;
-    document.getElementById('simRadiusLabel').textContent = appState.settings.alertRadius;
+    const radiusSelect = document.getElementById('radiusSelect');
+    const simRadiusLabel = document.getElementById('simRadiusLabel');
+    if (radiusSelect) radiusSelect.value = appState.settings.alertRadius;
+    if (simRadiusLabel) simRadiusLabel.textContent = appState.settings.alertRadius;
     renderAll();
-};
+});
 
 // 1. 현재 위치 표시 및 실시간 추적 기능 (Google Geocoding + Places API 연동)
 function initGeolocation() {
@@ -58,7 +60,7 @@ function initGeolocation() {
                 }
             },
             (error) => {
-                locText.textContent = "전남 무안군 삼향읍 주변 (GPS 대기중)";
+                locText.textContent = "현재 위치 권한 대기중";
             },
             { enableHighAccuracy: true, maximumAge: 10000, timeout: 5000 }
         );
