@@ -36,7 +36,7 @@ window.addEventListener('DOMContentLoaded', () => {
     }
 });
 
-// 레거시 Google 지도 iframe 호출 대신 안전한 위치 좌표/검색 상태 반영
+// 레거시 Google 지도 호출 대신 좌표/검색 상태 반영
 function updateGoogleMapFrame(lat, lng, queryText = '') {
     try {
         const canvas = document.getElementById('interactiveMapCanvas');
@@ -59,7 +59,7 @@ function updateGoogleMapFrame(lat, lng, queryText = '') {
     }
 }
 
-// 바로 외부 Google 지도 앱/웹으로 이동
+// Google 지도 검색 URL로 안전하게 이동
 function openExternalGoogleMap(queryText = '') {
     const query = queryText
         ? encodeURIComponent(queryText)
