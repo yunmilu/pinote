@@ -35,6 +35,8 @@ let isEditMode = false;
 let isMapFullscreen = false;
 let authMode = 'signup';
 let currentCoords = { lat: 34.8118, lng: 126.3922 };
+let lastMappedCoords = { lat: 34.8118, lng: 126.3922 };
+let hasInitialMapLoaded = false;
 let alertedBrands = new Set();
 
 function saveState() {
@@ -52,7 +54,7 @@ window.addEventListener('DOMContentLoaded', () => {
         renderAuthUI();
         document.getElementById('radiusSelect').value = appState.settings.alertRadius;
         updateRadiusLabels(appState.settings.alertRadius);
-        updateMapIframe(currentCoords.lat, currentCoords.lng);
+        updateMapIframe(currentCoords.lat, currentCoords.lng, null, true);
         renderAll();
         initGeolocation();
     } catch (err) {
@@ -240,11 +242,30 @@ function switchTab(tabName) {
     renderAll();
 }
 
-function updateMapIframe(lat, lng, queryOverride = null) {
+function hasSignificantLocationChange(lat, lng, thresholdDeg = 0.0005) {
+    if (!hasInitialMapLoaded) return true;
+    const dLat = Math.abs(lat - lastMappedCoords.lat);
+    const dLng = Math.abs(lng - lastMappedCoords.lng);
+    return dLat >= thresholdDeg || dLng >= thresholdDeg;
+}
+
+function updateMapIframe(lat, lng, queryOverride = null, force = false) {
     const iframe = document.getElementById('googleMapFrame');
     if (!iframe) return;
+
+    if (!force && !queryOverride && !hasSignificantLocationChange(lat, lng)) {
+        return;
+    }
+
     const query = queryOverride ? encodeURIComponent(queryOverride) : `${lat},${lng}`;
-    iframe.src = `https://maps.google.com/maps?q=${query}&z=16&output=embed`;
+    const nextSrc = `https://maps.google.com/maps?q=${query}&z=16&output=embed`;
+    if (iframe.getAttribute('src') !== nextSrc) {
+        iframe.src = nextSrc;
+    }
+    if (!queryOverride) {
+        lastMappedCoords = { lat, lng };
+    }
+    hasInitialMapLoaded = true;
 }
 
 function openExternalGoogleMap() {
@@ -271,7 +292,7 @@ function toggleMapFullscreen() {
 }
 
 function recenterMap() {
-    updateMapIframe(currentCoords.lat, currentCoords.lng);
+    updateMapIframe(currentCoords.lat, currentCoords.lng, null, true);
     showToast('현재 위치로 지도를 맞췄습니다.');
 }
 
@@ -460,7 +481,7 @@ function renderPlacesList() {
 
 function focusBrandOnMap(brand) {
     switchTab('home');
-    updateMapIframe(currentCoords.lat, currentCoords.lng, `${brand}`);
+    updateMapIframe(currentCoords.lat, currentCoords.lng, `${brand}`, true);
     showToast(`지도에서 '${brand}' 위치를 검색했습니다.`);
 }
 
@@ -551,7 +572,7 @@ function initGeolocation() {
                 locText.textContent = '목포시 석현동 부근 (기본 위치)';
             }
         },
-        { enableHighAccuracy: true, maximumAge: 10000, timeout: 8000 }
+        { enableHighAccuracy: true, maximumAge: 15000, timeout: 10000 }
     );
 }
 
