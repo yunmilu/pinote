@@ -42,7 +42,7 @@ background-color: var(--bg-primary);
 display: flex;
 flex-direction: column;
 position: relative;
-box-shadow: 0 0 40px rgba(0, 0, 0, 0.25);
+box-shadow: 0 0 40px rgba(0, 0, 0, 0.12);
 }
 
 /* 카드 UI 스타일 */
