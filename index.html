@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>pinote - 메모 알람 서비스 </title>
+    <title>pinote - 위치 기반 메모 & Google 지도</title>
     <!-- Tailwind CSS (class 기반 다크모드 활성화) -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
@@ -18,105 +18,16 @@
             }
         }
     </script>
+    <!-- Google Fonts -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
-    <!-- 무료 오픈소스 지도 Leaflet CSS -->
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-
-    <style>
-        /* 커스텀 스크롤바 및 체크박스 */
-        body {
-            font-family: 'Inter', 'Noto Sans KR', sans-serif;
-            margin: 0;
-            padding: 0;
-            overflow-x: hidden;
-        }
-
-        .custom-checkbox {
-            appearance: none;
-            width: 22px;
-            height: 22px;
-            border: 2px solid #667700;
-            border-radius: 6px;
-            cursor: pointer;
-            position: relative;
-            transition: all 0.2s ease;
-            flex-shrink: 0;
-        }
-
-        .dark .custom-checkbox {
-            border-color: #9bb300;
-        }
-
-        .custom-checkbox:checked {
-            background-color: #667700;
-        }
-
-        .dark .custom-checkbox:checked {
-            background-color: #9bb300;
-        }
-
-        .custom-checkbox:checked::after {
-            content: '✓';
-            position: absolute;
-            color: white;
-            font-size: 14px;
-            font-weight: bold;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-        }
-
-        @keyframes slideDown {
-            from { transform: translate(-50%, -100%); opacity: 0; }
-            to { transform: translate(-50%, 0); opacity: 1; }
-        }
-
-        .gps-alert-banner {
-            animation: slideDown 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-        }
-
-        /* 모바일 전체화면 지도 래퍼 스타일 */
-        .map-card-wrapper {
-            transition: all 0.25s ease;
-        }
-
-        .map-card-wrapper.is-fullscreen {
-            position: fixed !important;
-            inset: 0 !important;
-            width: 100vw !important;
-            height: 100vh !important;
-            max-width: 100vw !important;
-            margin: 0 !important;
-            border-radius: 0 !important;
-            border: none !important;
-            z-index: 60 !important;
-            display: flex;
-            flex-direction: column;
-        }
-
-        .map-card-wrapper.is-fullscreen #interactiveMapCanvas {
-            flex: 1;
-            height: 100% !important;
-        }
-
-        .google-map-iframe {
-            width: 100%;
-            height: 100%;
-            border: 0;
-            display: block;
-        }
-
-        /* 다크모드에서 지도 톤 보정 */
-        .dark .google-map-iframe {
-            filter: brightness(0.75) contrast(1.1) saturate(0.85);
-        }
-    </style>
+    <!-- 분리된 CSS 파일 -->
+    <link rel="stylesheet" href="style.css">
 </head>
 <body class="bg-gray-100 dark:bg-neutral-950 text-gray-900 dark:text-gray-100 transition-colors duration-300">
 
     <!-- 모바일 앱 비율 컨테이너 -->
     <div class="max-w-[480px] min-h-screen mx-auto bg-white dark:bg-neutral-900 shadow-2xl flex flex-col relative transition-colors duration-300">
-        
+
         <!-- GPS 근접 알람 배너 -->
         <div id="gpsAlertBanner" class="hidden fixed top-4 left-1/2 transform -translate-x-1/2 w-[92%] max-w-[440px] bg-white dark:bg-neutral-800 border-2 border-[#667700] dark:border-[#9bb300] rounded-2xl p-4 shadow-2xl z-50 gps-alert-banner">
             <div class="flex items-start justify-between gap-3">
@@ -130,18 +41,18 @@
                         <p id="alertItems" class="text-sm text-gray-600 dark:text-gray-300 mt-0.5">구매할 물건: 실내화</p>
                     </div>
                 </div>
-                <button onclick="closeGpsAlert()" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1 text-lg font-bold">✕</button>
+                <button type="button" onclick="closeGpsAlert()" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1 text-lg font-bold">✕</button>
             </div>
         </div>
 
         <!-- 상단 헤더 영역 -->
         <header class="pt-6 pb-4 px-5 border-b border-gray-100 dark:border-neutral-800">
-            <!-- 맨 위 정 가운데 로고 (앱 이름: pinote, 원형 점 제거) -->
+            <!-- 맨 위 정 가운데 로고 -->
             <div class="flex items-center justify-center mb-3">
                 <h1 class="text-2xl font-extrabold tracking-tight text-[#667700] dark:text-[#9bb300]">pinote</h1>
             </div>
 
-            <!-- 로고 바로 밑: 왼쪽부터 현재 위치 텍스트 + 맨 오른쪽 새 메모 플러스(+) 버튼 -->
+            <!-- 로고 바로 밑: 왼쪽 현재 위치 텍스트 / 오른쪽 새 메모 플러스(+) 버튼 -->
             <div class="flex items-center justify-between gap-2">
                 <div class="flex items-center gap-1.5 text-xs sm:text-sm font-medium text-gray-400 dark:text-gray-400 truncate">
                     <svg class="w-4 h-4 shrink-0 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -205,7 +116,7 @@
                         <!-- 지도 하단 현재 반경 & 내 위치 중앙 정렬 컨트롤 -->
                         <div class="absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between pointer-events-none z-20">
                             <span class="px-2.5 py-1 rounded-full bg-white/90 dark:bg-neutral-900/90 text-[11px] font-bold text-gray-700 dark:text-gray-200 shadow-xs backdrop-blur-xs">
-                                📡 반경 <span id="mapBadgeRadius">20</span>m 
+                                📡 반경 <span id="mapBadgeRadius">20</span>m 감시중
                             </span>
                             <button type="button" onclick="recenterMap()" class="pointer-events-auto px-2.5 py-1 rounded-full bg-white/95 dark:bg-neutral-900/95 text-[11px] font-bold text-[#667700] dark:text-[#9bb300] shadow-xs hover:bg-white transition">
                                 🎯 내 위치
@@ -217,24 +128,22 @@
                 <!-- 홈화면 중앙: '리스트' 글씨 & 점 세개(...) 더보기 메뉴 -->
                 <div class="relative flex items-center justify-center mb-4 pb-2.5 border-b border-gray-200 dark:border-neutral-800">
                     <h2 class="text-base font-bold tracking-wide">리스트</h2>
-                    
-                    <!-- 우측 점 세개(...) 버튼 -->
+
                     <div class="absolute right-0">
-                        <button id="moreMenuBtn" onclick="toggleMoreMenu()" class="p-1.5 rounded-full hover:bg-gray-100 dark:hover:bg-neutral-800 transition" aria-label="더보기 메뉴">
+                        <button type="button" id="moreMenuBtn" onclick="toggleMoreMenu()" class="p-1.5 rounded-full hover:bg-gray-100 dark:hover:bg-neutral-800 transition" aria-label="더보기 메뉴">
                             <svg class="w-5 h-5 text-gray-600 dark:text-gray-300" fill="currentColor" viewBox="0 0 20 20">
                                 <path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z"></path>
                             </svg>
                         </button>
 
-                        <!-- 점 세개(...) 숨김 드롭다운 메뉴: 삭제, 복사, 전체확인 -->
                         <div id="moreDropdown" class="hidden absolute right-0 mt-1 w-32 rounded-xl shadow-lg bg-white dark:bg-neutral-800 border border-gray-100 dark:border-neutral-700 py-1.5 z-30 text-sm">
-                            <button onclick="checkAllMemos()" class="w-full text-left px-4 py-2 hover:bg-gray-100 dark:hover:bg-neutral-700 flex items-center gap-2">
+                            <button type="button" onclick="checkAllMemos()" class="w-full text-left px-4 py-2 hover:bg-gray-100 dark:hover:bg-neutral-700 flex items-center gap-2">
                                 <span>✓</span> 전체확인
                             </button>
-                            <button onclick="copyAllMemos()" class="w-full text-left px-4 py-2 hover:bg-gray-100 dark:hover:bg-neutral-700 flex items-center gap-2">
+                            <button type="button" onclick="copyAllMemos()" class="w-full text-left px-4 py-2 hover:bg-gray-100 dark:hover:bg-neutral-700 flex items-center gap-2">
                                 <span>📋</span> 복사
                             </button>
-                            <button onclick="deleteSelectedOrAll()" class="w-full text-left px-4 py-2 text-red-500 hover:bg-red-50 dark:hover:bg-neutral-700 flex items-center gap-2">
+                            <button type="button" onclick="deleteSelectedOrAll()" class="w-full text-left px-4 py-2 text-red-500 hover:bg-red-50 dark:hover:bg-neutral-700 flex items-center gap-2">
                                 <span>🗑️</span> 삭제
                             </button>
                         </div>
@@ -246,13 +155,11 @@
 
                 <!-- 리스트 박스 하단 컨트롤 바: 왼쪽(목록 편집) / 오른쪽(알람 범위 설정) -->
                 <div class="mt-5 pt-4 border-t border-gray-200 dark:border-neutral-800 flex items-center justify-between text-xs sm:text-sm">
-                    <!-- 왼쪽: 목록 편집 기능 -->
-                    <button id="editModeBtn" onclick="toggleEditMode()" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl font-semibold border border-[#667700] dark:border-[#9bb300] text-[#667700] dark:text-[#9bb300] transition">
+                    <button type="button" id="editModeBtn" onclick="toggleEditMode()" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl font-semibold border border-[#667700] dark:border-[#9bb300] text-[#667700] dark:text-[#9bb300] transition">
                         <span>✏️</span>
                         <span id="editModeText">목록 편집</span>
                     </button>
 
-                    <!-- 오른쪽: 알람 범위 설정 기능 -->
                     <div class="flex items-center gap-2">
                         <span class="text-xs font-medium text-gray-500 dark:text-gray-400">알람 범위</span>
                         <select id="radiusSelect" onchange="updateAlertRadius(this.value)" class="px-3 py-2 rounded-xl font-bold text-white bg-[#667700] dark:bg-[#9bb300] cursor-pointer outline-none text-xs sm:text-sm">
@@ -267,7 +174,7 @@
                 <!-- GPS 근접 알람 테스트용 시뮬레이션 버튼 -->
                 <div class="mt-5 p-3.5 rounded-2xl border border-dashed border-[#667700]/50 dark:border-[#9bb300]/50 bg-[#667700]/5 dark:bg-[#9bb300]/10 text-center">
                     <p class="text-xs text-gray-500 dark:text-gray-400 mb-2">💡 실제 매장 근처를 지나가는 알람을 미리 테스트해 보세요!</p>
-                    <button onclick="simulatePassingStore()" class="w-full py-2.5 px-4 rounded-xl bg-[#667700] dark:bg-[#9bb300] text-white font-bold text-sm shadow-xs hover:opacity-90 transition active:scale-[0.99]">
+                    <button type="button" onclick="simulatePassingStore()" class="w-full py-2.5 px-4 rounded-xl bg-[#667700] dark:bg-[#9bb300] text-white font-bold text-sm shadow-xs hover:opacity-90 transition active:scale-[0.99]">
                         🚶 등록된 브랜드 반경 <span id="simRadiusLabel">20</span>m 지나가기 테스트
                     </button>
                 </div>
@@ -286,7 +193,7 @@
             <section id="tab-completed" class="tab-content hidden">
                 <div class="flex items-center justify-between mb-4 pb-3 border-b border-gray-200 dark:border-neutral-800">
                     <h2 class="text-lg font-bold">구매 완료 목록</h2>
-                    <button onclick="clearCompletedMemos()" class="text-xs text-red-500 hover:underline font-medium">기록 비우기</button>
+                    <button type="button" onclick="clearCompletedMemos()" class="text-xs text-red-500 hover:underline font-medium">기록 비우기</button>
                 </div>
                 <div id="completedListContainer" class="space-y-3"></div>
             </section>
@@ -309,15 +216,15 @@
 
                 <div class="space-y-3">
                     <h3 class="text-sm font-bold text-gray-500 dark:text-gray-400 px-1">화면 테마 설정</h3>
-                    
+
                     <div class="grid grid-cols-2 gap-3">
-                        <button id="themeSystemBtn" onclick="setThemeMode('system')" class="p-4 rounded-2xl border-2 flex flex-col items-center justify-center gap-1.5 transition font-bold text-sm">
+                        <button type="button" id="themeSystemBtn" onclick="setThemeMode('system')" class="p-4 rounded-2xl border-2 flex flex-col items-center justify-center gap-1.5 transition font-bold text-sm">
                             <span class="text-2xl">📱</span>
                             <span>시스템 모드</span>
                             <span class="text-[11px] font-normal opacity-75">기기 설정에 맞춤</span>
                         </button>
 
-                        <button id="themeDarkBtn" onclick="setThemeMode('dark')" class="p-4 rounded-2xl border-2 flex flex-col items-center justify-center gap-1.5 transition font-bold text-sm">
+                        <button type="button" id="themeDarkBtn" onclick="setThemeMode('dark')" class="p-4 rounded-2xl border-2 flex flex-col items-center justify-center gap-1.5 transition font-bold text-sm">
                             <span class="text-2xl">🌙</span>
                             <span>다크 모드</span>
                             <span class="text-[11px] font-normal opacity-75">어두운 화면 테마</span>
@@ -330,14 +237,14 @@
         <!-- 하단 고정 네비게이션 바 -->
         <nav class="fixed bottom-0 left-1/2 transform -translate-x-1/2 w-full max-w-[480px] bg-white dark:bg-neutral-900 border-t border-gray-200 dark:border-neutral-800 px-2 py-2 z-40 transition-colors duration-300">
             <div class="grid grid-cols-4 gap-1 text-center">
-                <button onclick="switchTab('home')" id="nav-home" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl font-bold text-xs text-[#667700] dark:text-[#9bb300] transition">
+                <button type="button" onclick="switchTab('home')" id="nav-home" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl font-bold text-xs text-[#667700] dark:text-[#9bb300] transition">
                     <svg class="w-6 h-6 mb-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path>
                     </svg>
                     <span>홈</span>
                 </button>
 
-                <button onclick="switchTab('places')" id="nav-places" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl font-medium text-xs text-gray-400 transition">
+                <button type="button" onclick="switchTab('places')" id="nav-places" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl font-medium text-xs text-gray-400 transition">
                     <svg class="w-6 h-6 mb-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path>
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path>
@@ -345,14 +252,14 @@
                     <span>장소</span>
                 </button>
 
-                <button onclick="switchTab('completed')" id="nav-completed" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl font-medium text-xs text-gray-400 transition">
+                <button type="button" onclick="switchTab('completed')" id="nav-completed" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl font-medium text-xs text-gray-400 transition">
                     <svg class="w-6 h-6 mb-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
                     </svg>
                     <span>완료</span>
                 </button>
 
-                <button onclick="switchTab('mypage')" id="nav-mypage" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl font-medium text-xs text-gray-400 transition">
+                <button type="button" onclick="switchTab('mypage')" id="nav-mypage" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl font-medium text-xs text-gray-400 transition">
                     <svg class="w-6 h-6 mb-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path>
                     </svg>
@@ -366,7 +273,7 @@
             <div class="bg-white dark:bg-neutral-800 rounded-3xl w-full max-w-[400px] p-6 shadow-2xl text-gray-900 dark:text-gray-100">
                 <div class="flex items-center justify-between mb-4">
                     <h3 class="text-lg font-bold">새 위치 메모 등록</h3>
-                    <button onclick="closeAddModal()" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 text-xl">✕</button>
+                    <button type="button" onclick="closeAddModal()" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 text-xl">✕</button>
                 </div>
 
                 <div class="space-y-4">
@@ -381,8 +288,8 @@
                 </div>
 
                 <div class="mt-6 flex gap-2">
-                    <button onclick="closeAddModal()" class="flex-1 py-3 rounded-xl bg-gray-100 dark:bg-neutral-700 font-bold text-sm">취소</button>
-                    <button onclick="saveNewMemo()" class="flex-1 py-3 rounded-xl bg-[#667700] dark:bg-[#9bb300] text-white font-bold text-sm">등록하기</button>
+                    <button type="button" onclick="closeAddModal()" class="flex-1 py-3 rounded-xl bg-gray-100 dark:bg-neutral-700 font-bold text-sm">취소</button>
+                    <button type="button" onclick="saveNewMemo()" class="flex-1 py-3 rounded-xl bg-[#667700] dark:bg-[#9bb300] text-white font-bold text-sm">등록하기</button>
                 </div>
             </div>
         </div>
@@ -393,441 +300,7 @@
         </div>
     </div>
 
-    <script>
-        // 초기 데이터
-        const initialJsonData = {
-            settings: {
-                alertRadius: 20,
-                themeMode: 'system' // 'system' 또는 'dark'
-            },
-            memos: [
-                { id: 1, brand: '다이소', item: '실내화', completed: false, createdAt: '2026-12-02' },
-                { id: 2, brand: '올리브영', item: '수분크림, 립밤', completed: false, createdAt: '2026-12-02' },
-                { id: 3, brand: 'CU편의점', item: '우유 1L', completed: true, createdAt: '2026-12-01' }
-            ]
-        };
-
-        let appState = JSON.parse(localStorage.getItem('pinote_preview_data')) || initialJsonData;
-        let isEditMode = false;
-        let isMapFullscreen = false;
-        let currentCoords = { lat: 34.8118, lng: 126.3922 }; // 기본 좌표 (현재 위치)
-        let alertedBrands = new Set();
-
-        function saveState() {
-            localStorage.setItem('pinote_preview_data', JSON.stringify(appState));
-        }
-
-        // 페이지 로드 초기화
-        window.addEventListener('DOMContentLoaded', () => {
-            applyTheme(appState.settings.themeMode);
-            document.getElementById('radiusSelect').value = appState.settings.alertRadius;
-            document.getElementById('simRadiusLabel').textContent = appState.settings.alertRadius;
-            document.getElementById('mapBadgeRadius').textContent = appState.settings.alertRadius;
-            updateRadiusCircleVisual(appState.settings.alertRadius);
-            updateGoogleMapFrame(currentCoords.lat, currentCoords.lng);
-            renderAll();
-            startGeolocation();
-        });
-        // 현재 좌표 또는 검색어에 맞춰 현위치 지도 화면 갱신
-        function updateGoogleMapFrame(lat, lng, queryText = '') {
-            const iframe = document.getElementById('googleMapFrame');
-            if (!iframe) return;
-            const targetQuery = queryText
-                ? encodeURIComponent(queryText)
-                : `${Number(lat)},${Number(lng)}`;
-            iframe.src = `https://maps.google.com/maps?q=${targetQuery}&z=16&output=embed`;
-        }
-
-        // Google 지도 웹/앱으로 바로 이동
-        function openExternalGoogleMap(queryText = '') {
-            const query = queryText
-                ? encodeURIComponent(queryText)
-                : `${currentCoords.lat},${currentCoords.lng}`;
-            const url = `https://www.google.com/maps/search/?api=1&query=${query}`;
-            window.open(url, '_blank', 'noopener,noreferrer');
-        }
-
-        // 지도 전체화면 토글 (모바일 화면 꽉 채우기)
-        function toggleMapFullscreen() {
-            isMapFullscreen = !isMapFullscreen;
-            const wrapper = document.getElementById('mapCardWrapper');
-            const icon = document.getElementById('fullscreenIcon');
-            const label = document.getElementById('fullscreenLabel');
-
-            if (isMapFullscreen) {
-                wrapper.classList.add('is-fullscreen');
-                document.body.style.overflow = 'hidden';
-                icon.textContent = '✕';
-                label.textContent = '닫기';
-            } else {
-                wrapper.classList.remove('is-fullscreen');
-                document.body.style.overflow = '';
-                icon.textContent = '⛶';
-                label.textContent = '전체화면';
-            }
-        }
-
-        // 알람 반경(20m~200m)에 따른 원 크기 시각화 업데이트
-        function updateRadiusCircleVisual(radiusMeters) {
-            const circle = document.getElementById('radiusCircleEl');
-            if (!circle) return;
-            const pxSize = Math.min(180, Math.max(64, 56 + (radiusMeters * 0.65)));
-            circle.style.width = `${pxSize}px`;
-            circle.style.height = `${pxSize}px`;
-        }
-
-        // 실시간 GPS 추적 시작 (무료 브라우저 Geolocation API만 사용)
-        function startGeolocation() {
-            const locText = document.getElementById('currentLocationText');
-            if ("geolocation" in navigator) {
-                navigator.geolocation.watchPosition(
-                    (position) => {
-                        currentCoords = {
-                            lat: position.coords.latitude,
-                            lng: position.coords.longitude
-                        };
-                        locText.textContent = `현재 위치 (${currentCoords.lat.toFixed(4)}, ${currentCoords.lng.toFixed(4)})`;
-                        updateGoogleMapFrame(currentCoords.lat, currentCoords.lng);
-                    },
-                    () => {
-                        locText.textContent = `현재 위치 (${currentCoords.lat.toFixed(4)}, ${currentCoords.lng.toFixed(4)})`;
-                    },
-                    { enableHighAccuracy: true, maximumAge: 10000, timeout: 5000 }
-                );
-            } else {
-                locText.textContent = "위치 서비스를 지원하지 않음";
-            }
-        }
-
-        function recenterMap() {
-            updateGoogleMapFrame(currentCoords.lat, currentCoords.lng);
-            updateRadiusCircleVisual(appState.settings.alertRadius);
-            showToast('현재 내 위치 기준으로 지도를 맞췄습니다.');
-        }
-
-        // 알람 배너 띄우기
-        function triggerGpsAlert(brand, items, storeDetailName = '') {
-            document.getElementById('alertRadiusText').textContent = appState.settings.alertRadius;
-            document.getElementById('alertTitle').textContent = storeDetailName
-                ? `'${storeDetailName}' 근처입니다!`
-                : `'${brand}' 매장 근처입니다!`;
-            document.getElementById('alertItems').textContent = `구매할 물건: ${items}`;
-            document.getElementById('gpsAlertBanner').classList.remove('hidden');
-
-            if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
-        }
-
-        function closeGpsAlert() {
-            document.getElementById('gpsAlertBanner').classList.add('hidden');
-        }
-
-        // 화면 렌더링
-        function renderAll() {
-            renderHomeList();
-            renderPlacesList();
-            renderCompletedList();
-        }
-
-        function renderHomeList() {
-            const container = document.getElementById('memoListContainer');
-            const activeMemos = appState.memos.filter(m => !m.completed);
-
-            if (activeMemos.length === 0) {
-                container.innerHTML = `
-                    <div class="text-center py-10 opacity-60">
-                        <p class="text-2xl mb-1.5">📝</p>
-                        <p class="text-sm font-medium">등록된 쇼핑 메모가 없습니다.</p>
-                        <p class="text-xs mt-1">우측 상단 + 버튼을 눌러 브랜드와 살 물건을 적어보세요!</p>
-                    </div>
-                `;
-                return;
-            }
-
-            container.innerHTML = activeMemos.map(memo => `
-                <div class="flex items-center justify-between p-3.5 rounded-2xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-800/40 transition">
-                    <label class="flex items-center gap-3 cursor-pointer flex-1">
-                        <input type="checkbox" class="custom-checkbox" onchange="toggleMemoComplete(${memo.id})">
-                        <div>
-                            <span class="inline-block text-[11px] font-bold px-2 py-0.5 rounded-md bg-[#667700] dark:bg-[#9bb300] text-white mb-0.5">
-                                ${escapeHtml(memo.brand)}
-                            </span>
-                            <p class="text-sm font-medium text-gray-900 dark:text-gray-100">${escapeHtml(memo.item)}</p>
-                        </div>
-                    </label>
-                    ${isEditMode ? `
-                        <button type="button" onclick="deleteSingleMemo(${memo.id})" class="ml-2 px-2.5 py-1.5 rounded-lg bg-red-100 dark:bg-red-900/40 text-red-600 dark:text-red-400 text-xs font-bold">
-                            삭제
-                        </button>
-                    ` : ''}
-                </div>
-            `).join('');
-        }
-
-        function renderPlacesList() {
-            const container = document.getElementById('placesListContainer');
-            const activeMemos = appState.memos.filter(m => !m.completed);
-            const brandGroups = {};
-            activeMemos.forEach(m => {
-                if (!brandGroups[m.brand]) brandGroups[m.brand] = [];
-                brandGroups[m.brand].push(m.item);
-            });
-
-            const brands = Object.keys(brandGroups);
-            if (brands.length === 0) {
-                container.innerHTML = `<p class="text-center text-sm opacity-60 py-10">현재 알림 대기 중인 브랜드가 없습니다.</p>`;
-                return;
-            }
-
-            container.innerHTML = brands.map(brand => `
-                <div onclick="focusBrandOnMap('${escapeHtml(brand)}')" class="p-4 rounded-2xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-800/40 flex items-center justify-between cursor-pointer hover:border-[#667700] dark:hover:border-[#9bb300] transition">
-                    <div>
-                        <div class="flex items-center gap-2">
-                            <span class="text-lg">🏪</span>
-                            <h3 class="font-bold text-base">${escapeHtml(brand)}</h3>
-                        </div>
-                        <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">대기 품목: ${escapeHtml(brandGroups[brand].join(', '))}</p>
-                    </div>
-                    <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-[#667700] dark:bg-[#9bb300] text-white">
-                        지도 열기 ↗
-                    </span>
-                </div>
-            `).join('');
-        }
-
-        function focusBrandOnMap(brand) {
-            updateGoogleMapFrame(currentCoords.lat, currentCoords.lng, `${brand} 석현동`);
-            openExternalGoogleMap(`${brand} 석현동`);
-            showToast(`Google 지도에서 '${brand}' 위치를 엽니다.`);
-        }
-
-        function renderCompletedList() {
-            const container = document.getElementById('completedListContainer');
-            const completedMemos = appState.memos.filter(m => m.completed);
-
-            if (completedMemos.length === 0) {
-                container.innerHTML = `<p class="text-center text-sm opacity-60 py-10">아직 구매 완료된 항목이 없습니다.</p>`;
-                return;
-            }
-
-            container.innerHTML = completedMemos.map(memo => `
-                <div class="flex items-center justify-between p-3.5 rounded-2xl border border-gray-200 dark:border-neutral-800 opacity-75">
-                    <label class="flex items-center gap-3 cursor-pointer flex-1">
-                        <input type="checkbox" checked class="custom-checkbox" onchange="toggleMemoComplete(${memo.id})">
-                        <div>
-                            <span class="text-xs font-bold text-gray-500 dark:text-gray-400">${escapeHtml(memo.brand)}</span>
-                            <p class="text-sm line-through text-gray-400">${escapeHtml(memo.item)}</p>
-                        </div>
-                    </label>
-                    <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-gray-200 dark:bg-neutral-700 text-gray-600 dark:text-gray-300">구매완료</span>
-                </div>
-            `).join('');
-        }
-
-        function toggleMemoComplete(id) {
-            const memo = appState.memos.find(m => m.id === id);
-            if (memo) {
-                memo.completed = !memo.completed;
-                saveState();
-                renderAll();
-                showToast(memo.completed ? `'${memo.item}' 구매 완료 처리!` : `'${memo.item}' 리스트로 복원됨`);
-            }
-        }
-
-        // 새 메모 모달
-        function openAddModal() {
-            document.getElementById('addMemoModal').classList.remove('hidden');
-            document.getElementById('inputBrand').focus();
-        }
-
-        function closeAddModal() {
-            document.getElementById('addMemoModal').classList.add('hidden');
-            document.getElementById('inputBrand').value = '';
-            document.getElementById('inputItem').value = '';
-        }
-
-        function saveNewMemo() {
-            const brand = document.getElementById('inputBrand').value.trim();
-            const item = document.getElementById('inputItem').value.trim();
-
-            if (!brand || !item) {
-                showToast('브랜드 이름과 살 물건을 모두 입력해 주세요.');
-                return;
-            }
-
-            appState.memos.unshift({
-                id: Date.now(),
-                brand: brand,
-                item: item,
-                completed: false,
-                createdAt: new Date().toISOString().split('T')[0]
-            });
-
-            saveState();
-            renderAll();
-            closeAddModal();
-            showToast(`'${brand} - ${item}' 등록 완료!`);
-        }
-
-        // 점 세개(...) 메뉴
-        function toggleMoreMenu() {
-            document.getElementById('moreDropdown').classList.toggle('hidden');
-        }
-
-        document.addEventListener('click', (e) => {
-            const btn = document.getElementById('moreMenuBtn');
-            const menu = document.getElementById('moreDropdown');
-            if (btn && menu && !btn.contains(e.target) && !menu.contains(e.target)) {
-                menu.classList.add('hidden');
-            }
-        });
-
-        function checkAllMemos() {
-            appState.memos.forEach(m => { if (!m.completed) m.completed = true; });
-            saveState();
-            renderAll();
-            toggleMoreMenu();
-            showToast('모든 항목을 구매 완료 처리했습니다.');
-        }
-
-        function copyAllMemos() {
-            const activeMemos = appState.memos.filter(m => !m.completed);
-            if (activeMemos.length === 0) {
-                showToast('복사할 메모가 없습니다.');
-                toggleMoreMenu();
-                return;
-            }
-            const text = activeMemos.map(m => `[${m.brand}] ${m.item}`).join('\n');
-            const textarea = document.createElement('textarea');
-            textarea.value = text;
-            document.body.appendChild(textarea);
-            textarea.select();
-            document.execCommand('copy');
-            document.body.removeChild(textarea);
-            toggleMoreMenu();
-            showToast('리스트가 복사되었습니다!');
-        }
-
-        function deleteSelectedOrAll() {
-            appState.memos = appState.memos.filter(m => m.completed);
-            saveState();
-            renderAll();
-            toggleMoreMenu();
-            showToast('리스트의 메모가 모두 삭제되었습니다.');
-        }
-
-        // 목록 편집
-        function toggleEditMode() {
-            isEditMode = !isEditMode;
-            const btn = document.getElementById('editModeBtn');
-            const text = document.getElementById('editModeText');
-            if (isEditMode) {
-                btn.classList.add('bg-[#667700]', 'dark:bg-[#9bb300]', 'text-white');
-                text.textContent = '편집 완료';
-            } else {
-                btn.classList.remove('bg-[#667700]', 'dark:bg-[#9bb300]', 'text-white');
-                text.textContent = '목록 편집';
-            }
-            renderHomeList();
-        }
-
-        function deleteSingleMemo(id) {
-            appState.memos = appState.memos.filter(m => m.id !== id);
-            saveState();
-            renderAll();
-            showToast('메모가 삭제되었습니다.');
-        }
-
-        function clearCompletedMemos() {
-            appState.memos = appState.memos.filter(m => !m.completed);
-            saveState();
-            renderAll();
-            showToast('완료 기록을 모두 비웠습니다.');
-        }
-
-        // 알람 범위 업데이트 (지도 원 반경도 즉시 연동)
-        function updateAlertRadius(val) {
-            const num = parseInt(val, 10);
-            appState.settings.alertRadius = num;
-            document.getElementById('simRadiusLabel').textContent = num;
-            document.getElementById('mapBadgeRadius').textContent = num;
-            updateRadiusCircleVisual(num);
-            alertedBrands.clear();
-            saveState();
-            renderPlacesList();
-            showToast(`알람 반경이 ${num}m 이내로 변경되었습니다.`);
-        }
-
-        // 시뮬레이션 테스트
-        function simulatePassingStore() {
-            const activeMemos = appState.memos.filter(m => !m.completed);
-            if (activeMemos.length === 0) {
-                showToast('먼저 메모를 추가해 주세요!');
-                return;
-            }
-            const targetBrand = activeMemos[0].brand;
-            const items = activeMemos.filter(m => m.brand === targetBrand).map(m => m.item).join(', ');
-            triggerGpsAlert(targetBrand, items);
-        }
-
-        // 하단 탭 전환
-        function switchTab(tabName) {
-            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
-            document.getElementById(`tab-${tabName}`).classList.remove('hidden');
-
-            document.querySelectorAll('.nav-btn').forEach(btn => {
-                btn.classList.remove('text-[#667700]', 'dark:text-[#9bb300]', 'font-bold');
-                btn.classList.add('text-gray-400', 'font-medium');
-            });
-
-            const activeNav = document.getElementById(`nav-${tabName}`);
-            activeNav.classList.remove('text-gray-400', 'font-medium');
-            activeNav.classList.add('text-[#667700]', 'dark:text-[#9bb300]', 'font-bold');
-        }
-
-        // 다크모드 & 시스템모드 완벽 적용
-        function setThemeMode(mode) {
-            appState.settings.themeMode = mode;
-            saveState();
-            applyTheme(mode);
-            showToast(mode === 'dark' ? '다크 모드가 적용되었습니다.' : '시스템 모드가 적용되었습니다.');
-        }
-
-        function applyTheme(mode) {
-            const htmlEl = document.documentElement;
-            const sysBtn = document.getElementById('themeSystemBtn');
-            const darkBtn = document.getElementById('themeDarkBtn');
-
-            const isDark = mode === 'dark'
-                ? true
-                : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
-
-            if (isDark) {
-                htmlEl.classList.add('dark');
-            } else {
-                htmlEl.classList.remove('dark');
-            }
-
-            if (mode === 'dark') {
-                darkBtn.className = 'p-4 rounded-2xl border-2 border-[#9bb300] bg-[#9bb300]/15 flex flex-col items-center justify-center gap-1.5 transition font-bold text-sm';
-                sysBtn.className = 'p-4 rounded-2xl border-2 border-gray-200 dark:border-neutral-700 flex flex-col items-center justify-center gap-1.5 transition font-bold text-sm opacity-70';
-            } else {
-                sysBtn.className = 'p-4 rounded-2xl border-2 border-[#667700] dark:border-[#9bb300] bg-[#667700]/10 flex flex-col items-center justify-center gap-1.5 transition font-bold text-sm';
-                darkBtn.className = 'p-4 rounded-2xl border-2 border-gray-200 dark:border-neutral-700 flex flex-col items-center justify-center gap-1.5 transition font-bold text-sm opacity-70';
-            }
-        }
-
-        function showToast(msg) {
-            const toast = document.getElementById('toastMsg');
-            toast.textContent = msg;
-            toast.classList.remove('hidden');
-            setTimeout(() => toast.classList.add('hidden'), 2500);
-        }
-
-        function escapeHtml(text) {
-            const div = document.createElement('div');
-            div.textContent = text;
-            return div.innerHTML;
-        }
-    </script>
+    <!-- 분리된 JS 파일 -->
+    <script src="app.js"></script>
 </body>
 </html>
