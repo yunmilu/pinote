@@ -1,3 +1,4 @@
+
 const initialJsonData = {
     settings: {
         alertRadius: 20,
@@ -27,6 +28,7 @@ try {
 
 if (!appState.settings) appState.settings = { alertRadius: 20, themeMode: 'system' };
 if (!appState.auth) appState.auth = { currentUserEmail: null, users: [] };
+if (!Array.isArray(appState.auth.users)) appState.auth.users = [];
 if (!Array.isArray(appState.memos)) appState.memos = [];
 if (!Array.isArray(appState.completedHistory)) appState.completedHistory = [];
 
@@ -47,6 +49,7 @@ function saveState() {
 window.addEventListener('DOMContentLoaded', () => {
     try {
         applyTheme(appState.settings.themeMode);
+        switchAuthMode(authMode);
         renderAuthUI();
         document.getElementById('radiusSelect').value = appState.settings.alertRadius;
         updateRadiusLabels(appState.settings.alertRadius);
@@ -100,6 +103,7 @@ function switchAuthMode(mode) {
     const signupBtn = document.getElementById('authModeSignupBtn');
     const loginBtn = document.getElementById('authModeLoginBtn');
     const submitBtn = document.getElementById('authSubmitBtn');
+    const pwLabel = document.getElementById('authPasswordLabel');
     const pwInput = document.getElementById('authPasswordInput');
     const helperText = document.getElementById('authHelperText');
 
@@ -107,24 +111,28 @@ function switchAuthMode(mode) {
         signupBtn.className = 'py-2 rounded-lg bg-[#667700] dark:bg-[#9bb300] text-white transition';
         loginBtn.className = 'py-2 rounded-lg text-gray-500 dark:text-gray-400 transition';
         submitBtn.textContent = '이메일로 회원가입';
+        if (pwLabel) pwLabel.textContent = '비밀번호 설정';
         pwInput.placeholder = '4자 이상 비밀번호를 입력하세요';
         helperText.textContent = '이메일과 비밀번호를 입력해 새 계정을 등록하세요.';
     } else {
         loginBtn.className = 'py-2 rounded-lg bg-[#667700] dark:bg-[#9bb300] text-white transition';
         signupBtn.className = 'py-2 rounded-lg text-gray-500 dark:text-gray-400 transition';
         submitBtn.textContent = '로그인';
+        if (pwLabel) pwLabel.textContent = '비밀번호';
         pwInput.placeholder = '비밀번호를 입력하세요';
         helperText.textContent = '가입한 이메일과 비밀번호로 로그인하세요.';
     }
 }
 
-function submitAuthForm() {
+function submitAuthForm(event) {
+    if (event) event.preventDefault();
+
     const emailInput = document.getElementById('authEmailInput');
     const pwInput = document.getElementById('authPasswordInput');
     const email = (emailInput.value || '').trim().toLowerCase();
-    const password = pwInput.value || '';
+    const password = (pwInput.value || '').trim();
 
-    if (!email || !email.includes('@')) {
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         showToast('올바른 이메일 주소를 입력해 주세요.');
         emailInput.focus();
         return;
@@ -135,11 +143,21 @@ function submitAuthForm() {
         return;
     }
 
-    const existingUser = appState.auth.users.find(u => u.email === email);
+    if (!appState.auth) {
+        appState.auth = { currentUserEmail: null, users: [] };
+    }
+    if (!Array.isArray(appState.auth.users)) {
+        appState.auth.users = [];
+    }
+
+    const existingUser = appState.auth.users.find(u => (u.email || '').trim().toLowerCase() === email);
 
     if (authMode === 'signup') {
         if (existingUser) {
-            showToast('이미 가입된 이메일입니다. 로그인 탭을 눌러 로그인해 주세요.');
+            showToast('이미 가입된 이메일입니다. 로그인 탭으로 전환합니다.');
+            switchAuthMode('login');
+            pwInput.value = '';
+            pwInput.focus();
             return;
         }
         appState.auth.users.push({ email, password });
@@ -150,20 +168,26 @@ function submitAuthForm() {
         pwInput.value = '';
         showToast(`${email} 회원가입이 완료되었습니다!`);
     } else {
-        if (!existingUser || existingUser.password !== password) {
-            showToast('이메일 또는 비밀번호가 일치하지 않습니다.');
+        if (!existingUser) {
+            showToast('가입되지 않은 이메일입니다. 먼저 회원가입을 진행해 주세요.');
             return;
         }
-        appState.auth.currentUserEmail = email;
+        if (existingUser.password !== password) {
+            showToast('비밀번호가 일치하지 않습니다.');
+            pwInput.focus();
+            return;
+        }
+        appState.auth.currentUserEmail = existingUser.email;
         saveState();
         renderAuthUI();
         emailInput.value = '';
         pwInput.value = '';
-        showToast(`${email} 님 로그인되었습니다.`);
+        showToast(`${existingUser.email} 님 로그인되었습니다.`);
     }
 }
 
 function logoutAccount() {
+    if (!appState.auth) return;
     appState.auth.currentUserEmail = null;
     saveState();
     renderAuthUI();
@@ -180,7 +204,7 @@ function renderAuthUI() {
 
     if (!loggedOutView || !loggedInView) return;
 
-    const currentEmail = appState.auth.currentUserEmail;
+    const currentEmail = appState.auth && appState.auth.currentUserEmail;
     if (currentEmail) {
         loggedOutView.classList.add('hidden');
         loggedInView.classList.remove('hidden');
@@ -532,6 +556,16 @@ function initGeolocation() {
     );
 }
 
+function triggerVibrationPattern() {
+    try {
+        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+            navigator.vibrate([200, 100, 200, 100, 300]);
+        }
+    } catch (err) {
+        // 진동 미지원 환경 무시
+    }
+}
+
 function simulatePassingStore() {
     const activeMemos = appState.memos.filter(m => !m.completed);
     if (activeMemos.length === 0) {
@@ -549,6 +583,7 @@ function triggerProximityAlert(brand, itemsText) {
     document.getElementById('alertTitle').textContent = `${brand} 근처입니다!`;
     document.getElementById('alertItems').textContent = `구매할 물건: ${itemsText}`;
     banner.classList.remove('hidden');
+    triggerVibrationPattern();
 }
 
 function closeGpsAlert() {
