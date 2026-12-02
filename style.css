@@ -1,64 +1,17 @@
-:root {
---bg-primary: #ffffff;       /* 기본 화이트 배경 /
---bg-card: #ffffff;
---text-main: #1f2937;
---text-sub: #6b7280;
---text-header: #667700;      / 로고 포인트 컬러 /
---text-location: #9ca3af;    / 옅은 회색 위치 텍스트 */
---accent-color: #667700;
---nav-bg: #ffffff;
---border-color: #e5e7eb;
-}
-
-/* 다크모드 변수 설정 /
-body.dark-mode {
---bg-primary: #121212;       / 다크 기본 배경 */
---bg-card: #1e1e1e;
---text-main: #f3f4f6;
---text-sub: #9ca3af;
---text-header: #8fa600;
---text-location: #9ca3af;
---accent-color: #8fa600;
---nav-bg: #181818;
---border-color: #2e2e2e;
-}
-
+/* 기본 폰트 및 스크롤 제어 */
 body {
 font-family: 'Inter', 'Noto Sans KR', sans-serif;
-background-color: var(--bg-primary);
-color: var(--text-main);
-transition: background-color 0.3s ease, color 0.3s ease;
 margin: 0;
 padding: 0;
 overflow-x: hidden;
 }
 
-/* 앱 컨테이너 (모바일 앱 비율 유지 및 반응형) */
-.app-container {
-max-width: 480px;
-min-height: 100vh;
-margin: 0 auto;
-background-color: var(--bg-primary);
-display: flex;
-flex-direction: column;
-position: relative;
-box-shadow: 0 0 40px rgba(0, 0, 0, 0.12);
-}
-
-/* 카드 UI 스타일 */
-.memo-card {
-background-color: var(--bg-card);
-flex: 1;
-padding: 16px 20px 96px 20px;
-transition: background-color 0.3s ease;
-}
-
-/* 커스텀 체크박스 애니메이션 */
+/* 커스텀 체크박스 스타일 */
 .custom-checkbox {
 appearance: none;
 width: 22px;
 height: 22px;
-border: 2px solid var(--accent-color);
+border: 2px solid #667700;
 border-radius: 6px;
 cursor: pointer;
 position: relative;
@@ -66,8 +19,16 @@ transition: all 0.2s ease;
 flex-shrink: 0;
 }
 
+.dark .custom-checkbox {
+border-color: #9bb300;
+}
+
 .custom-checkbox:checked {
-background-color: var(--accent-color);
+background-color: #667700;
+}
+
+.dark .custom-checkbox:checked {
+background-color: #9bb300;
 }
 
 .custom-checkbox:checked::after {
@@ -81,21 +42,7 @@ left: 50%;
 transform: translate(-50%, -50%);
 }
 
-/* 하단 네비게이션 바 */
-.bottom-nav {
-position: fixed;
-bottom: 0;
-left: 50%;
-transform: translateX(-50%);
-width: 100%;
-max-width: 480px;
-background-color: var(--nav-bg);
-border-top: 1px solid var(--border-color);
-z-index: 40;
-transition: background-color 0.3s ease;
-}
-
-/* 토스트 / GPS 알람 배너 애니메이션 */
+/* GPS 근접 알람 배너 슬라이드 애니메이션 */
 @keyframes slideDown {
 from { transform: translate(-50%, -100%); opacity: 0; }
 to { transform: translate(-50%, 0); opacity: 1; }
@@ -103,4 +50,40 @@ to { transform: translate(-50%, 0); opacity: 1; }
 
 .gps-alert-banner {
 animation: slideDown 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* 모바일 전체화면 지도 래퍼 스타일 */
+.map-card-wrapper {
+transition: all 0.25s ease;
+}
+
+.map-card-wrapper.is-fullscreen {
+position: fixed !important;
+inset: 0 !important;
+width: 100vw !important;
+height: 100vh !important;
+max-width: 100vw !important;
+margin: 0 !important;
+border-radius: 0 !important;
+border: none !important;
+z-index: 60 !important;
+display: flex;
+flex-direction: column;
+}
+
+.map-card-wrapper.is-fullscreen #interactiveMapCanvas {
+flex: 1;
+height: 100% !important;
+}
+
+.google-map-iframe {
+width: 100%;
+height: 100%;
+border: 0;
+display: block;
+}
+
+/* 다크모드에서 지도 톤 보정 */
+.dark .google-map-iframe {
+filter: brightness(0.75) contrast(1.1) saturate(0.85);
 }
