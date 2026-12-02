@@ -1,10 +1,11 @@
+```html
 <!DOCTYPE html>
 <html lang="ko">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>pinote - 위치 기반 메모 & Google 지도</title>
-    <!-- Tailwind CSS (class 기반 다크모드 활성화) -->
+    <title>pinote - 위치 기반 메모</title>
+    <!-- Tailwind CSS 로드 (class 기반 다크모드 활성화) -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
@@ -16,11 +17,11 @@
                     }
                 }
             }
-        }
+        };
     </script>
-    <!-- Google Fonts -->
+    <!-- Google Fonts: Inter & Noto Sans KR -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
-    <!-- 분리된 CSS 파일 -->
+    <!-- 분리된 CSS 파일 연결 -->
     <link rel="stylesheet" href="style.css">
 </head>
 <body class="bg-gray-100 dark:bg-neutral-950 text-gray-900 dark:text-gray-100 transition-colors duration-300">
@@ -76,52 +77,50 @@
             <!-- [탭 1: 홈 화면] -->
             <section id="tab-home" class="tab-content">
 
-                <!-- 지도 카드 (현위치 지도 화면 + 우측 지도 열기/전체화면 버튼) -->
+                <!-- 지도 카드 + 오른쪽 구글 지도 열기 버튼 -->
                 <div id="mapCardWrapper" class="map-card-wrapper mb-4 rounded-2xl border border-gray-200 dark:border-neutral-800 overflow-hidden bg-white dark:bg-neutral-900 shadow-xs relative">
                     <div class="flex items-center justify-between px-3.5 py-2 bg-gray-50 dark:bg-neutral-800/80 border-b border-gray-200 dark:border-neutral-800">
                         <div class="flex items-center gap-1.5 text-xs font-bold text-gray-700 dark:text-gray-200">
                             <span>🗺️</span>
                             <span>실시간 위치 지도</span>
                         </div>
-                        <div class="flex items-center gap-1.5 ml-auto">
-                            <button type="button" onclick="openExternalGoogleMap()" class="flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#667700] dark:border-[#9bb300] text-[#667700] dark:text-[#9bb300] text-xs font-bold hover:bg-[#667700]/10 dark:hover:bg-[#9bb300]/10 active:scale-95 transition">
-                                <span>↗</span>
-                                <span>지도 열기</span>
-                            </button>
-                            <button type="button" onclick="toggleMapFullscreen()" class="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#667700] dark:bg-[#9bb300] text-white text-xs font-bold hover:opacity-90 active:scale-95 transition">
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" onclick="toggleMapFullscreen()" class="flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#667700] dark:border-[#9bb300] text-[#667700] dark:text-[#9bb300] text-xs font-bold hover:bg-[#667700]/10 active:scale-95 transition">
                                 <span id="fullscreenIcon">⛶</span>
                                 <span id="fullscreenLabel">전체화면</span>
+                            </button>
+                            <button type="button" onclick="openExternalGoogleMap()" class="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#667700] dark:bg-[#9bb300] text-white text-xs font-bold hover:opacity-90 active:scale-95 transition">
+                                <span>구글 지도 열기</span>
+                                <span>↗</span>
                             </button>
                         </div>
                     </div>
 
-                    <!-- 현위치 지도 화면 캔버스 -->
-                    <div id="interactiveMapCanvas" class="w-full h-48 relative z-10 bg-gray-100 dark:bg-neutral-800">
+                    <div id="interactiveMapCanvas" class="w-full h-44 relative z-10 bg-gray-100 dark:bg-neutral-800">
                         <iframe
                             id="googleMapFrame"
                             class="google-map-iframe"
-                            title="pinote 현위치 지도"
+                            title="pinote Google 지도"
                             loading="lazy"
                             referrerpolicy="no-referrer-when-downgrade"
                             src="https://maps.google.com/maps?q=34.8118,126.3922&z=16&output=embed">
                         </iframe>
 
-                        <!-- 현재 위치 & 알람 반경 시각화 오버레이 -->
+                        <!-- 현재 위치 & 알람 반경 원 시각화 -->
                         <div class="pointer-events-none absolute inset-0 flex items-center justify-center z-10">
                             <div id="radiusCircleEl" class="rounded-full border-2 border-[#667700]/80 dark:border-[#9bb300]/80 bg-[#667700]/15 dark:bg-[#9bb300]/15 transition-all duration-300 flex items-center justify-center" style="width: 84px; height: 84px;">
                                 <div class="w-3.5 h-3.5 rounded-full bg-blue-500 border-2 border-white shadow-md"></div>
                             </div>
                         </div>
+                    </div>
 
-                        <!-- 지도 하단 현재 반경 & 내 위치 중앙 정렬 컨트롤 -->
-                        <div class="absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between pointer-events-none z-20">
-                            <span class="px-2.5 py-1 rounded-full bg-white/90 dark:bg-neutral-900/90 text-[11px] font-bold text-gray-700 dark:text-gray-200 shadow-xs backdrop-blur-xs">
-                                📡 반경 <span id="mapBadgeRadius">20</span>m 감시중
-                            </span>
-                            <button type="button" onclick="recenterMap()" class="pointer-events-auto px-2.5 py-1 rounded-full bg-white/95 dark:bg-neutral-900/95 text-[11px] font-bold text-[#667700] dark:text-[#9bb300] shadow-xs hover:bg-white transition">
-                                🎯 내 위치
-                            </button>
-                        </div>
+                    <div class="absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between pointer-events-none z-20">
+                        <span class="px-2.5 py-1 rounded-full bg-white/90 dark:bg-neutral-900/90 text-[11px] font-bold text-gray-700 dark:text-gray-200 shadow-xs backdrop-blur-xs">
+                            📡 반경 <span id="mapBadgeRadius">20</span>m 감시중
+                        </span>
+                        <button type="button" onclick="recenterMap()" class="pointer-events-auto px-2.5 py-1 rounded-full bg-white/95 dark:bg-neutral-900/95 text-[11px] font-bold text-[#667700] dark:text-[#9bb300] shadow-xs hover:bg-white transition">
+                            🎯 내 위치
+                        </button>
                     </div>
                 </div>
 
@@ -150,10 +149,10 @@
                     </div>
                 </div>
 
-                <!-- 체크 가능한 메모 리스트 박스 영역 -->
+                <!-- 체크 가능한 메모 리스트 영역 -->
                 <div id="memoListContainer" class="space-y-2.5 min-h-[180px]"></div>
 
-                <!-- 리스트 박스 하단 컨트롤 바: 왼쪽(목록 편집) / 오른쪽(알람 범위 설정) -->
+                <!-- 리스트 하단 컨트롤 바: 왼쪽(목록 편집) / 오른쪽(알람 범위 설정) -->
                 <div class="mt-5 pt-4 border-t border-gray-200 dark:border-neutral-800 flex items-center justify-between text-xs sm:text-sm">
                     <button type="button" id="editModeBtn" onclick="toggleEditMode()" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl font-semibold border border-[#667700] dark:border-[#9bb300] text-[#667700] dark:text-[#9bb300] transition">
                         <span>✏️</span>
@@ -184,7 +183,7 @@
             <section id="tab-places" class="tab-content hidden">
                 <div class="mb-4 pb-3 border-b border-gray-200 dark:border-neutral-800 text-center">
                     <h2 class="text-lg font-bold">등록된 브랜드 장소</h2>
-                    <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">주변 검색된 매장을 누르면 지도에서 위치를 확인합니다</p>
+                    <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">브랜드를 누르면 지도에서 위치를 확인합니다</p>
                 </div>
                 <div id="placesListContainer" class="space-y-3"></div>
             </section>
@@ -198,12 +197,64 @@
                 <div id="completedListContainer" class="space-y-3"></div>
             </section>
 
-            <!-- [탭 4: 마이페이지] -->
+            <!-- [탭 4: 마이페이지 - 이메일 회원가입 & 로그인] -->
             <section id="tab-mypage" class="tab-content hidden">
                 <div class="mb-5 pb-3 border-b border-gray-200 dark:border-neutral-800 text-center">
                     <h2 class="text-lg font-bold">마이페이지</h2>
                 </div>
 
+                <!-- 프로필 요약 카드 -->
+                <div class="p-4 rounded-2xl mb-5 flex items-center gap-4 border border-gray-200 dark:border-neutral-800 bg-gray-50 dark:bg-neutral-800/50">
+                    <div id="profileAvatar" class="w-12 h-12 rounded-full bg-[#667700] dark:bg-[#9bb300] flex items-center justify-center text-white font-bold text-xl shrink-0">
+                        P
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <h3 id="profileName" class="font-bold text-base truncate">pinote 게스트</h3>
+                        <p id="profileSubText" class="text-xs text-gray-500 dark:text-gray-400 truncate">이메일로 회원가입하거나 로그인해 보세요</p>
+                    </div>
+                </div>
+
+                <!-- 이메일 회원가입 / 로그인 박스 -->
+                <div class="p-4 rounded-2xl mb-6 border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-800/30">
+                    <div id="authLoggedOutView">
+                        <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-gray-100 dark:bg-neutral-900 mb-4 text-xs font-bold">
+                            <button type="button" id="authModeSignupBtn" onclick="switchAuthMode('signup')" class="py-2 rounded-lg bg-[#667700] dark:bg-[#9bb300] text-white transition">
+                                회원가입
+                            </button>
+                            <button type="button" id="authModeLoginBtn" onclick="switchAuthMode('login')" class="py-2 rounded-lg text-gray-500 dark:text-gray-400 transition">
+                                로그인
+                            </button>
+                        </div>
+
+                        <div class="space-y-3">
+                            <div>
+                                <label for="authEmailInput" class="block text-xs font-bold mb-1 text-gray-600 dark:text-gray-300">이메일</label>
+                                <input type="email" id="authEmailInput" placeholder="예: user@pinote.app" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-sm focus:outline-none focus:border-[#667700] dark:focus:border-[#9bb300]">
+                            </div>
+                            <div>
+                                <label for="authPasswordInput" class="block text-xs font-bold mb-1 text-gray-600 dark:text-gray-300">비밀번호 설정</label>
+                                <input type="password" id="authPasswordInput" placeholder="4자 이상 비밀번호를 입력하세요" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-sm focus:outline-none focus:border-[#667700] dark:focus:border-[#9bb300]" onkeypress="if(event.key==='Enter') submitAuthForm()">
+                            </div>
+                            <p id="authHelperText" class="text-[11px] text-gray-500 dark:text-gray-400">
+                                이메일과 비밀번호를 입력해 새 계정을 등록하세요.
+                            </p>
+                            <button type="button" id="authSubmitBtn" onclick="submitAuthForm()" class="w-full py-2.5 rounded-xl bg-[#667700] dark:bg-[#9bb300] text-white font-bold text-sm hover:opacity-90 active:scale-[0.99] transition">
+                                이메일로 회원가입
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="authLoggedInView" class="hidden space-y-3">
+                        <div class="p-3 rounded-xl bg-[#667700]/10 dark:bg-[#9bb300]/15 text-xs text-gray-700 dark:text-gray-200">
+                            로그인 완료: <span id="loggedInEmailText" class="font-bold text-[#667700] dark:text-[#9bb300]"></span>
+                        </div>
+                        <button type="button" onclick="logoutAccount()" class="w-full py-2.5 rounded-xl border border-gray-300 dark:border-neutral-600 font-bold text-sm hover:bg-gray-50 dark:hover:bg-neutral-800 transition">
+                            로그아웃
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 화면 테마 설정 -->
                 <div class="space-y-3">
                     <h3 class="text-sm font-bold text-gray-500 dark:text-gray-400 px-1">화면 테마 설정</h3>
 
@@ -269,11 +320,11 @@
                 <div class="space-y-4">
                     <div>
                         <label class="block text-xs font-bold mb-1.5 text-gray-500 dark:text-gray-400">브랜드 / 가게 이름</label>
-                        <input type="text" id="inputBrand" placeholder="예: 다이소, 올리브영" class="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 focus:outline-none focus:border-[#667700] dark:focus:border-[#9bb300] text-sm">
+                        <input type="text" id="inputBrand" placeholder="예: 다이소, 올리브영, CU편의점" class="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 focus:outline-none focus:border-[#667700] dark:focus:border-[#9bb300] text-sm">
                     </div>
                     <div>
                         <label class="block text-xs font-bold mb-1.5 text-gray-500 dark:text-gray-400">살 물건 (메모 내용)</label>
-                        <input type="text" id="inputItem" placeholder="예: 실내화, 토너" class="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 focus:outline-none focus:border-[#667700] dark:focus:border-[#9bb300] text-sm" onkeypress="if(event.key==='Enter') saveNewMemo()">
+                        <input type="text" id="inputItem" placeholder="예: 실내화, 건전지 AA" class="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 focus:outline-none focus:border-[#667700] dark:focus:border-[#9bb300] text-sm" onkeypress="if(event.key==='Enter') saveNewMemo()">
                     </div>
                 </div>
 
@@ -290,7 +341,8 @@
         </div>
     </div>
 
-    <!-- 분리된 JS 파일 -->
+    <!-- 분리된 JS 파일 연결 -->
     <script src="app.js"></script>
 </body>
 </html>
+```
