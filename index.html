@@ -36,12 +36,27 @@ window.addEventListener('DOMContentLoaded', () => {
     }
 });
 
-// API 키 없이 Google 지도 iframe 좌표/검색어 갱신
+// 레거시 Google 지도 iframe 호출 대신 안전한 위치 좌표/검색 상태 반영
 function updateGoogleMapFrame(lat, lng, queryText = '') {
-    const frame = document.getElementById('googleMapFrame');
-    if (!frame) return;
-    const q = queryText ? encodeURIComponent(queryText) : `${lat},${lng}`;
-    frame.src = `https://maps.google.com/maps?q=${q}&z=16&output=embed`;
+    try {
+        const canvas = document.getElementById('interactiveMapCanvas');
+        if (!canvas) return;
+
+        let mapOverlayInfo = document.getElementById('mapCoordsSummary');
+        if (!mapOverlayInfo) {
+            mapOverlayInfo = document.createElement('div');
+            mapOverlayInfo.id = 'mapCoordsSummary';
+            mapOverlayInfo.className = 'absolute top-2.5 left-2.5 z-20 px-2.5 py-1 rounded-full bg-white/90 dark:bg-neutral-900/90 text-[11px] font-semibold text-gray-700 dark:text-gray-200 shadow-xs';
+            canvas.appendChild(mapOverlayInfo);
+        }
+
+        const label = queryText
+            ? `검색: ${queryText}`
+            : `좌표: ${Number(lat).toFixed(4)}, ${Number(lng).toFixed(4)}`;
+        mapOverlayInfo.textContent = label;
+    } catch (err) {
+        console.error('지도 상태 갱신 오류:', err);
+    }
 }
 
 // 바로 외부 Google 지도 앱/웹으로 이동
