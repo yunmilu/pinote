@@ -1,4 +1,3 @@
-
 const initialJsonData = {
     settings: {
         alertRadius: 20,
