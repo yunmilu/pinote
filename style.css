@@ -1,4 +1,4 @@
-/* 기본 폰트 및 스크롤 제어 */
+/* 커스텀 스크롤바 및 체크박스 */
 body {
 font-family: 'Inter', 'Noto Sans KR', sans-serif;
 margin: 0;
@@ -6,7 +6,6 @@ padding: 0;
 overflow-x: hidden;
 }
 
-/* 커스텀 체크박스 스타일 */
 .custom-checkbox {
 appearance: none;
 width: 22px;
@@ -42,7 +41,6 @@ left: 50%;
 transform: translate(-50%, -50%);
 }
 
-/* GPS 근접 알람 배너 슬라이드 애니메이션 */
 @keyframes slideDown {
 from { transform: translate(-50%, -100%); opacity: 0; }
 to { transform: translate(-50%, 0); opacity: 1; }
