@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>pinote - 위치 기반 메모 & Google 지도</title>
+    <title>pinote - 메모 알람 서비스 </title>
     <!-- Tailwind CSS (class 기반 다크모드 활성화) -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
@@ -205,7 +205,7 @@
                         <!-- 지도 하단 현재 반경 & 내 위치 중앙 정렬 컨트롤 -->
                         <div class="absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between pointer-events-none z-20">
                             <span class="px-2.5 py-1 rounded-full bg-white/90 dark:bg-neutral-900/90 text-[11px] font-bold text-gray-700 dark:text-gray-200 shadow-xs backdrop-blur-xs">
-                                📡 반경 <span id="mapBadgeRadius">20</span>m 감시중
+                                📡 반경 <span id="mapBadgeRadius">20</span>m 
                             </span>
                             <button type="button" onclick="recenterMap()" class="pointer-events-auto px-2.5 py-1 rounded-full bg-white/95 dark:bg-neutral-900/95 text-[11px] font-bold text-[#667700] dark:text-[#9bb300] shadow-xs hover:bg-white transition">
                                 🎯 내 위치
@@ -410,7 +410,7 @@
         let appState = JSON.parse(localStorage.getItem('pinote_preview_data')) || initialJsonData;
         let isEditMode = false;
         let isMapFullscreen = false;
-        let currentCoords = { lat: 34.8118, lng: 126.3922 }; // 기본 좌표 (목포 석현동 부근)
+        let currentCoords = { lat: 34.8118, lng: 126.3922 }; // 기본 좌표 (현재 위치)
         let alertedBrands = new Set();
 
         function saveState() {
@@ -486,11 +486,11 @@
                             lat: position.coords.latitude,
                             lng: position.coords.longitude
                         };
-                        locText.textContent = `목포시 석현동 부근 (${currentCoords.lat.toFixed(4)}, ${currentCoords.lng.toFixed(4)})`;
+                        locText.textContent = `현재 위치 (${currentCoords.lat.toFixed(4)}, ${currentCoords.lng.toFixed(4)})`;
                         updateGoogleMapFrame(currentCoords.lat, currentCoords.lng);
                     },
                     () => {
-                        locText.textContent = `목포시 석현동 부근 (${currentCoords.lat.toFixed(4)}, ${currentCoords.lng.toFixed(4)})`;
+                        locText.textContent = `현재 위치 (${currentCoords.lat.toFixed(4)}, ${currentCoords.lng.toFixed(4)})`;
                     },
                     { enableHighAccuracy: true, maximumAge: 10000, timeout: 5000 }
                 );
