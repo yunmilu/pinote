@@ -1,8 +1,7 @@
-```javascript
 const initialJsonData = {
     settings: {
         alertRadius: 20,
-        themeMode: 'system' // 'system' 또는 'dark'
+        themeMode: 'system'
     },
     auth: {
         currentUserEmail: null,
@@ -34,7 +33,7 @@ if (!Array.isArray(appState.completedHistory)) appState.completedHistory = [];
 let isEditMode = false;
 let isMapFullscreen = false;
 let authMode = 'signup';
-let currentCoords = { lat: 34.8118, lng: 126.3922 }; // 기본 좌표 (목포 석현동 부근)
+let currentCoords = { lat: 34.8118, lng: 126.3922 };
 let alertedBrands = new Set();
 
 function saveState() {
@@ -59,7 +58,6 @@ window.addEventListener('DOMContentLoaded', () => {
     }
 });
 
-// 테마 관리
 function applyTheme(mode) {
     const htmlEl = document.documentElement;
     const sysBtn = document.getElementById('themeSystemBtn');
@@ -97,7 +95,6 @@ if (window.matchMedia) {
     });
 }
 
-// 마이페이지 이메일 회원가입 / 로그인 / 로그아웃
 function switchAuthMode(mode) {
     authMode = mode;
     const signupBtn = document.getElementById('authModeSignupBtn');
@@ -200,7 +197,6 @@ function renderAuthUI() {
     }
 }
 
-// 탭 전환
 function switchTab(tabName) {
     document.querySelectorAll('.tab-content').forEach(sec => sec.classList.add('hidden'));
     const target = document.getElementById(`tab-${tabName}`);
@@ -221,7 +217,6 @@ function switchTab(tabName) {
     renderAll();
 }
 
-// 지도 & 위치 제어
 function updateMapIframe(lat, lng, queryOverride = null) {
     const iframe = document.getElementById('googleMapFrame');
     if (!iframe) return;
@@ -270,7 +265,6 @@ function updateRadiusLabels(radius) {
     }
 }
 
-// 메모 렌더링 & 조작
 function renderAll() {
     renderMemoList();
     renderPlacesList();
@@ -409,7 +403,6 @@ function updateAlertRadius(val) {
     showToast(`알람 범위가 ${radius}m 이내로 설정되었습니다.`);
 }
 
-// 장소 탭
 function renderPlacesList() {
     const container = document.getElementById('placesListContainer');
     if (!container) return;
@@ -448,7 +441,6 @@ function focusBrandOnMap(brand) {
     showToast(`지도에서 '${brand}' 위치를 검색했습니다.`);
 }
 
-// 완료 탭
 function renderCompletedList() {
     const container = document.getElementById('completedListContainer');
     if (!container) return;
@@ -474,7 +466,6 @@ function clearCompletedMemos() {
     showToast('완료 기록이 비워졌습니다.');
 }
 
-// 새 메모 추가 모달
 function openAddModal() {
     document.getElementById('addMemoModal').classList.remove('hidden');
     document.getElementById('inputBrand').focus();
@@ -514,7 +505,6 @@ function saveNewMemo() {
     showToast(`'${brand}' 메모가 추가되었습니다!`);
 }
 
-// GPS 위치 추적 & 근접 알람
 function initGeolocation() {
     const locText = document.getElementById('currentLocationText');
     if (!navigator.geolocation) {
@@ -587,4 +577,3 @@ function escapeHtml(str) {
 function escapeAttr(str) {
     return String(str).replace(/'/g, "\\'");
 }
-```
