@@ -1,6 +1,6 @@
 const SUPABASE_URL = 'https://rxznfjwkvoauncfjqjbl.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_8K6GfwM6Xjrre9GXs_Udew_HpiiDD1h';
-const PINOTE_TABLE = 'pinote_사용자_데이터';
+const PINOTE_TABLE = 'pinote_user_data';
 
 const supabaseClient = (window.supabase && SUPABASE_URL.startsWith('http'))
     ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
