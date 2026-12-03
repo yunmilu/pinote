@@ -1,6 +1,6 @@
-const SUPABASE_URL = 'https://rxznfjwkvoauncfjqjbl.supabase.co/rest/v1/';
+const SUPABASE_URL = 'https://rxznfjwkvoauncfjqjbl.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_8K6GfwM6Xjrre9GXs_Udew_HpiiDD1h';
-const PINOTE_TABLE = 'pinote_사용자_데이터'; // 영문으로 만들었다면 'pinote_user_data'
+const PINOTE_TABLE = 'pinote_사용자_데이터';
 
 const supabaseClient = (window.supabase && SUPABASE_URL.startsWith('http'))
     ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
@@ -64,6 +64,7 @@ const initialJsonData = {
     },
     auth: {
         currentUserEmail: null,
+        currentUserId: null,
         users: []
     },
     memos: [
@@ -85,7 +86,7 @@ try {
 }
 
 if (!appState.settings) appState.settings = { alertRadius: 20, themeMode: 'system' };
-if (!appState.auth) appState.auth = { currentUserEmail: null, users: [] };
+if (!appState.auth) appState.auth = { currentUserEmail: null, currentUserId: null, users: [] };
 if (!Array.isArray(appState.auth.users)) appState.auth.users = [];
 if (!Array.isArray(appState.memos)) appState.memos = [];
 if (!Array.isArray(appState.completedHistory)) appState.completedHistory = [];
@@ -98,11 +99,33 @@ let lastMappedCoords = { lat: 34.8118, lng: 126.3922 };
 let hasInitialMapLoaded = false;
 let alertedBrands = new Set();
 
-function saveState() {
+function saveState(skipCloudSync = false) {
     try {
         localStorage.setItem('pinote_app_data', JSON.stringify(appState));
     } catch (err) {
         console.warn('로컬 저장소 저장 실패:', err);
+    }
+
+    if (!skipCloudSync && appState.auth && appState.auth.currentUserId && appState.auth.currentUserEmail) {
+        syncStateToCloud(appState.auth.currentUserId, appState.auth.currentUserEmail);
+    }
+}
+
+async function restoreSupabaseSession() {
+    if (!supabaseClient) return;
+    try {
+        const { data, error } = await supabaseClient.auth.getSession();
+        if (error) return;
+
+        const session = data && data.session;
+        if (session && session.user) {
+            appState.auth.currentUserEmail = session.user.email;
+            appState.auth.currentUserId = session.user.id;
+            renderAuthUI();
+            await loadStateFromCloud(session.user.id, session.user.email);
+        }
+    } catch (err) {
+        console.warn('세션 복구 오류:', err);
     }
 }
 
@@ -116,6 +139,7 @@ window.addEventListener('DOMContentLoaded', () => {
         updateMapIframe(currentCoords.lat, currentCoords.lng, null, true);
         renderAll();
         initGeolocation();
+        restoreSupabaseSession();
     } catch (err) {
         console.error('초기화 오류:', err);
     }
@@ -184,7 +208,7 @@ function switchAuthMode(mode) {
     }
 }
 
-function submitAuthForm(event) {
+async function submitAuthForm(event) {
     if (event) event.preventDefault();
 
     const emailInput = document.getElementById('authEmailInput');
@@ -203,53 +227,69 @@ function submitAuthForm(event) {
         return;
     }
 
-    if (!appState.auth) {
-        appState.auth = { currentUserEmail: null, users: [] };
-    }
-    if (!Array.isArray(appState.auth.users)) {
-        appState.auth.users = [];
+    if (!supabaseClient) {
+        showToast('Supabase URL과 키를 먼저 설정해 주세요.');
+        return;
     }
 
-    const existingUser = appState.auth.users.find(u => (u.email || '').trim().toLowerCase() === email);
+    if (!appState.auth) {
+        appState.auth = { currentUserEmail: null, currentUserId: null, users: [] };
+    }
 
     if (authMode === 'signup') {
-        if (existingUser) {
-            showToast('이미 가입된 이메일입니다. 로그인 탭으로 전환합니다.');
-            switchAuthMode('login');
-            pwInput.value = '';
-            pwInput.focus();
+        const { data, error } = await supabaseClient.auth.signUp({ email, password });
+        if (error) {
+            showToast(`회원가입 실패: ${error.message}`);
             return;
         }
-        appState.auth.users.push({ email, password });
+        const user = data.user;
         appState.auth.currentUserEmail = email;
-        saveState();
-        renderAuthUI();
+        appState.auth.currentUserId = user ? user.id : null;
         emailInput.value = '';
         pwInput.value = '';
-        showToast(`${email} 회원가입이 완료되었습니다!`);
+
+        if (user && data.session) {
+            await syncStateToCloud(user.id, email);
+            saveState(true);
+            renderAuthUI();
+            showToast(`${email} 회원가입 및 DB 저장 완료!`);
+        } else {
+            saveState(true);
+            renderAuthUI();
+            showToast('가입 완료! 이메일 인증 설정이 켜져 있다면 메일을 확인해 주세요.');
+        }
     } else {
-        if (!existingUser) {
-            showToast('가입되지 않은 이메일입니다. 먼저 회원가입을 진행해 주세요.');
+        const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+        if (error) {
+            showToast(`로그인 실패: ${error.message}`);
             return;
         }
-        if (existingUser.password !== password) {
-            showToast('비밀번호가 일치하지 않습니다.');
-            pwInput.focus();
-            return;
-        }
-        appState.auth.currentUserEmail = existingUser.email;
-        saveState();
-        renderAuthUI();
+        const user = data.user;
+        appState.auth.currentUserEmail = user.email || email;
+        appState.auth.currentUserId = user.id;
         emailInput.value = '';
         pwInput.value = '';
-        showToast(`${existingUser.email} 님 로그인되었습니다.`);
+        await loadStateFromCloud(user.id, appState.auth.currentUserEmail);
+        saveState(true);
+        renderAuthUI();
+        showToast(`${appState.auth.currentUserEmail} 님 로그인되었습니다!`);
     }
 }
 
-function logoutAccount() {
-    if (!appState.auth) return;
-    appState.auth.currentUserEmail = null;
-    saveState();
+async function logoutAccount() {
+    try {
+        if (supabaseClient) {
+            await supabaseClient.auth.signOut();
+        }
+    } catch (err) {
+        console.warn('Supabase 로그아웃 오류:', err);
+    }
+
+    if (appState.auth) {
+        appState.auth.currentUserEmail = null;
+        appState.auth.currentUserId = null;
+    }
+    saveState(true);
     renderAuthUI();
     showToast('로그아웃되었습니다.');
 }
