@@ -210,7 +210,7 @@ function switchAuthMode(mode) {
         loginBtn.className = 'py-2 rounded-lg text-gray-500 dark:text-gray-400 transition';
         submitBtn.textContent = '이메일로 회원가입';
         if (pwLabel) pwLabel.textContent = '비밀번호 설정';
-        pwInput.placeholder = '4자 이상 비밀번호를 입력하세요';
+        pwInput.placeholder = '6자 이상 비밀번호를 입력하세요';
         helperText.textContent = '이메일과 비밀번호를 입력해 새 계정을 등록하세요.';
     } else {
         loginBtn.className = 'py-2 rounded-lg bg-[#667700] dark:bg-[#9bb300] text-white transition';
@@ -236,7 +236,7 @@ async function submitAuthForm(event) {
         return;
     }
     if (password.length < 4) {
-        showToast('비밀번호는 4자 이상으로 설정해 주세요.');
+        showToast('비밀번호는 6자 이상으로 설정해 주세요.');
         pwInput.focus();
         return;
     }
