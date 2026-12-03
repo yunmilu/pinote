@@ -7,7 +7,7 @@ const supabaseClient = (window.supabase && SUPABASE_URL.startsWith('http'))
     : null;
 
 async function syncStateToCloud(userId, email) {
-    if (!supabaseClient || !userId) return;
+    if (!supabaseClient || !userId) return false;
     try {
         const { error } = await supabaseClient
             .from(PINOTE_TABLE)
@@ -20,14 +20,21 @@ async function syncStateToCloud(userId, email) {
                 updated_at: new Date().toISOString()
             }, { onConflict: 'user_id' });
 
-        if (error) console.warn('Supabase 저장 오류:', error.message);
+        if (error) {
+            console.warn('Supabase 저장 오류:', error);
+            showToast(`DB 저장 실패: ${error.message}`);
+            return false;
+        }
+        return true;
     } catch (err) {
         console.warn('Supabase 저장 예외:', err);
+        showToast('DB 저장 중 오류가 발생했습니다.');
+        return false;
     }
 }
 
 async function loadStateFromCloud(userId, email) {
-    if (!supabaseClient || !userId) return;
+    if (!supabaseClient || !userId) return false;
     try {
         const { data, error } = await supabaseClient
             .from(PINOTE_TABLE)
@@ -36,8 +43,9 @@ async function loadStateFromCloud(userId, email) {
             .maybeSingle();
 
         if (error) {
-            console.warn('Supabase 조회 오류:', error.message);
-            return;
+            console.warn('Supabase 조회 오류:', error);
+            showToast(`DB 불러오기 실패: ${error.message}`);
+            return false;
         }
 
         if (data) {
@@ -46,14 +54,19 @@ async function loadStateFromCloud(userId, email) {
             if (Array.isArray(data.completed_history)) appState.completedHistory = data.completed_history;
             saveState(true);
             applyTheme(appState.settings.themeMode);
-            document.getElementById('radiusSelect').value = appState.settings.alertRadius;
+            const radiusEl = document.getElementById('radiusSelect');
+            if (radiusEl) radiusEl.value = appState.settings.alertRadius;
             updateRadiusLabels(appState.settings.alertRadius);
             renderAll();
+            return true;
         } else {
             await syncStateToCloud(userId, email);
+            return true;
         }
     } catch (err) {
         console.warn('Supabase 조회 예외:', err);
+        showToast('DB 조회 중 오류가 발생했습니다.');
+        return false;
     }
 }
 
@@ -119,6 +132,7 @@ async function restoreSupabaseSession() {
 
         const session = data && data.session;
         if (session && session.user) {
+            if (!appState.auth) appState.auth = { currentUserEmail: null, currentUserId: null, users: [] };
             appState.auth.currentUserEmail = session.user.email;
             appState.auth.currentUserId = session.user.id;
             renderAuthUI();
@@ -249,10 +263,10 @@ async function submitAuthForm(event) {
         pwInput.value = '';
 
         if (user && data.session) {
-            await syncStateToCloud(user.id, email);
+            const synced = await syncStateToCloud(user.id, email);
             saveState(true);
             renderAuthUI();
-            showToast(`${email} 회원가입 및 DB 저장 완료!`);
+            showToast(synced ? `${email} 회원가입 및 DB 저장 완료!` : `${email} 가입 완료(로컬 저장됨)`);
         } else {
             saveState(true);
             renderAuthUI();
@@ -670,6 +684,7 @@ function initGeolocation() {
             if (locText) {
                 locText.textContent = '목포시 석현동 부근 (기본 위치)';
             }
+            updateMapIframe(currentCoords.lat, currentCoords.lng, null, true);
         },
         { enableHighAccuracy: true, maximumAge: 15000, timeout: 10000 }
     );
