@@ -107,7 +107,7 @@
 
                     <div class="absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between pointer-events-none z-20">
                         <span class="px-2.5 py-1 rounded-full bg-white/90 dark:bg-neutral-900/90 text-[11px] font-bold text-gray-700 dark:text-gray-200 shadow-xs backdrop-blur-xs">
-                            📡 반경 <span id="mapBadgeRadius">20</span>m 감시중
+                            📡 반경 <span id="mapBadgeRadius">20</span>m 
                         </span>
                         <button type="button" onclick="recenterMap()" class="pointer-events-auto px-2.5 py-1 rounded-full bg-white/95 dark:bg-neutral-900/95 text-[11px] font-bold text-[#667700] dark:text-[#9bb300] shadow-xs hover:bg-white transition">
                             🎯 내 위치
@@ -303,11 +303,11 @@
                 <div class="space-y-4">
                     <div>
                         <label class="block text-xs font-bold mb-1.5 text-gray-500 dark:text-gray-400">브랜드 / 가게 이름</label>
-                        <input type="text" id="inputBrand" placeholder="예: 다이소, 올리브영, CU편의점" class="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 focus:outline-none focus:border-[#667700] dark:focus:border-[#9bb300] text-sm">
+                        <input type="text" id="inputBrand" placeholder="예: 다이소, 올리브영" class="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 focus:outline-none focus:border-[#667700] dark:focus:border-[#9bb300] text-sm">
                     </div>
                     <div>
                         <label class="block text-xs font-bold mb-1.5 text-gray-500 dark:text-gray-400">살 물건 (메모 내용)</label>
-                        <input type="text" id="inputItem" placeholder="예: 실내화, 건전지 AA" class="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 focus:outline-none focus:border-[#667700] dark:focus:border-[#9bb300] text-sm" onkeypress="if(event.key==='Enter') saveNewMemo()">
+                        <input type="text" id="inputItem" placeholder="예: 실내화, 니베아 립밤" class="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 focus:outline-none focus:border-[#667700] dark:focus:border-[#9bb300] text-sm" onkeypress="if(event.key==='Enter') saveNewMemo()">
                     </div>
                 </div>
 
