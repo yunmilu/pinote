@@ -1,3 +1,62 @@
+const SUPABASE_URL = 'YOUR_SUPABASE_URL';
+const SUPABASE_ANON_KEY = 'sb_publishable_8K6GfwM6Xjrre9GXs_Udew_HpiiDD1h';
+const PINOTE_TABLE = 'pinote_사용자_데이터'; // 영문으로 만들었다면 'pinote_user_data'
+
+const supabaseClient = (window.supabase && SUPABASE_URL.startsWith('http'))
+    ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+    : null;
+
+async function syncStateToCloud(userId, email) {
+    if (!supabaseClient || !userId) return;
+    try {
+        const { error } = await supabaseClient
+            .from(PINOTE_TABLE)
+            .upsert({
+                user_id: userId,
+                email: email,
+                settings: appState.settings,
+                memos: appState.memos,
+                completed_history: appState.completedHistory,
+                updated_at: new Date().toISOString()
+            }, { onConflict: 'user_id' });
+
+        if (error) console.warn('Supabase 저장 오류:', error.message);
+    } catch (err) {
+        console.warn('Supabase 저장 예외:', err);
+    }
+}
+
+async function loadStateFromCloud(userId, email) {
+    if (!supabaseClient || !userId) return;
+    try {
+        const { data, error } = await supabaseClient
+            .from(PINOTE_TABLE)
+            .select('settings, memos, completed_history')
+            .eq('user_id', userId)
+            .maybeSingle();
+
+        if (error) {
+            console.warn('Supabase 조회 오류:', error.message);
+            return;
+        }
+
+        if (data) {
+            if (data.settings) appState.settings = { ...appState.settings, ...data.settings };
+            if (Array.isArray(data.memos)) appState.memos = data.memos;
+            if (Array.isArray(data.completed_history)) appState.completedHistory = data.completed_history;
+            saveState(true);
+            applyTheme(appState.settings.themeMode);
+            document.getElementById('radiusSelect').value = appState.settings.alertRadius;
+            updateRadiusLabels(appState.settings.alertRadius);
+            renderAll();
+        } else {
+            await syncStateToCloud(userId, email);
+        }
+    } catch (err) {
+        console.warn('Supabase 조회 예외:', err);
+    }
+}
+
 const initialJsonData = {
     settings: {
         alertRadius: 20,
