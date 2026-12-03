@@ -1,4 +1,4 @@
-const SUPABASE_URL = 'YOUR_SUPABASE_URL';
+const SUPABASE_URL = 'https://rxznfjwkvoauncfjqjbl.supabase.co/rest/v1/';
 const SUPABASE_ANON_KEY = 'sb_publishable_8K6GfwM6Xjrre9GXs_Udew_HpiiDD1h';
 const PINOTE_TABLE = 'pinote_사용자_데이터'; // 영문으로 만들었다면 'pinote_user_data'
 
