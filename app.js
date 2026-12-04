@@ -162,23 +162,23 @@ window.addEventListener('DOMContentLoaded', () => {
 function applyTheme(mode) {
     const htmlEl = document.documentElement;
     const sysBtn = document.getElementById('themeSystemBtn');
-    const darkBtn = document.getElementById('themeDarkBtn');
+    const lightBtn = document.getElementById('themeLightBtn');
 
-    if (mode === 'dark') {
-        htmlEl.classList.add('dark');
+    if (mode === 'light' || mode === 'dark') {
+        htmlEl.classList.remove('dark');
     } else {
         const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
         if (prefersDark) htmlEl.classList.add('dark');
         else htmlEl.classList.remove('dark');
     }
 
-    if (sysBtn && darkBtn) {
-        if (mode === 'dark') {
-            darkBtn.className = 'p-4 rounded-2xl border-2 border-[#9bb300] bg-[#9bb300]/15 flex flex-col items-center justify-center gap-1.5 transition font-bold text-sm';
+    if (sysBtn && lightBtn) {
+        if (mode === 'light' || mode === 'dark') {
+            lightBtn.className = 'p-4 rounded-2xl border-2 border-[#667700] bg-[#667700]/10 flex flex-col items-center justify-center gap-1.5 transition font-bold text-sm';
             sysBtn.className = 'p-4 rounded-2xl border-2 border-gray-200 dark:border-neutral-700 flex flex-col items-center justify-center gap-1.5 transition font-bold text-sm opacity-70';
         } else {
             sysBtn.className = 'p-4 rounded-2xl border-2 border-[#667700] dark:border-[#9bb300] bg-[#667700]/10 flex flex-col items-center justify-center gap-1.5 transition font-bold text-sm';
-            darkBtn.className = 'p-4 rounded-2xl border-2 border-gray-200 dark:border-neutral-700 flex flex-col items-center justify-center gap-1.5 transition font-bold text-sm opacity-70';
+            lightBtn.className = 'p-4 rounded-2xl border-2 border-gray-200 dark:border-neutral-700 flex flex-col items-center justify-center gap-1.5 transition font-bold text-sm opacity-70';
         }
     }
 }
@@ -187,7 +187,7 @@ function setThemeMode(mode) {
     appState.settings.themeMode = mode;
     saveState();
     applyTheme(mode);
-    showToast(mode === 'dark' ? '다크 모드가 적용되었습니다.' : '시스템 모드가 적용되었습니다.');
+    showToast(mode === 'light' ? '라이트 모드가 적용되었습니다.' : '시스템 모드가 적용되었습니다.');
 }
 
 if (window.matchMedia) {
