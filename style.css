@@ -1,8 +1,18 @@
+/* 라이트 모드 기본 스타일 */
 body {
     font-family: 'Inter', 'Noto Sans KR', sans-serif;
     margin: 0;
     padding: 0;
     overflow-x: hidden;
+    letter-spacing: 150pt;
+    background-color: #f3f4f6;
+    color: #111827;
+}
+
+.light-mode body,
+body.light-mode {
+    background-color: #f3f4f6;
+    color: #111827;
 }
 
 .custom-checkbox {
