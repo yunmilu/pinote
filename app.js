@@ -637,6 +637,8 @@ function closeAddModal() {
 function saveNewMemo() {
     const brand = document.getElementById('inputBrand').value.trim();
     const item = document.getElementById('inputItem').value.trim();
+    const useCurrentLocEl = document.getElementById('inputUseCurrentLoc');
+    const useCurrentLoc = useCurrentLocEl ? useCurrentLocEl.checked : true;
 
     if (!brand) {
         showToast('브랜드 / 가게 이름을 입력해 주세요.');
@@ -647,19 +649,89 @@ function saveNewMemo() {
         return;
     }
 
-    appState.memos.unshift({
+    const newMemo = {
         id: Date.now(),
         brand,
         item,
         completed: false,
         selected: false,
         createdAt: '방금 전'
-    });
+    };
+
+    if (useCurrentLoc && currentCoords) {
+        newMemo.lat = currentCoords.lat;
+        newMemo.lng = currentCoords.lng;
+    }
+
+    appState.memos.unshift(newMemo);
 
     saveState();
     closeAddModal();
     renderAll();
-    showToast(`'${brand}' 메모가 추가되었습니다!`);
+    showToast(newMemo.lat ? `'${brand}' 위치 메모가 등록되었습니다!` : `'${brand}' 메모가 추가되었습니다!`);
+}
+
+function getDistanceMeters(lat1, lng1, lat2, lng2) {
+    const R = 6371000;
+    const toRad = (deg) => (deg * Math.PI) / 180;
+    const dLat = toRad(lat2 - lat1);
+    const dLng = toRad(lng2 - lng1);
+    const a =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+        Math.sin(dLng / 2) * Math.sin(dLng / 2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    return R * c;
+}
+
+function checkProximityAlerts(lat, lng) {
+    const radius = Number(appState.settings.alertRadius) || 20;
+    const activeMemos = appState.memos.filter(
+        (m) => !m.completed && typeof m.lat === 'number' && typeof m.lng === 'number'
+    );
+
+    const nearbyByBrand = {};
+
+    activeMemos.forEach((memo) => {
+        const dist = getDistanceMeters(lat, lng, memo.lat, memo.lng);
+        const alertKey = `${memo.brand}_${memo.lat.toFixed(4)}_${memo.lng.toFixed(4)}`;
+
+        if (dist <= radius) {
+            if (!alertedBrands.has(alertKey)) {
+                if (!nearbyByBrand[memo.brand]) {
+                    nearbyByBrand[memo.brand] = { items: [], key: alertKey, dist: Math.round(dist) };
+                }
+                nearbyByBrand[memo.brand].items.push(memo.item);
+            }
+        } else if (dist > radius * 1.5) {
+            alertedBrands.delete(alertKey);
+        }
+    });
+
+    Object.keys(nearbyByBrand).forEach((brand) => {
+        const info = nearbyByBrand[brand];
+        alertedBrands.add(info.key);
+        triggerProximityAlert(brand, `${info.items.join(', ')} (약 ${info.dist}m 이내)`);
+    });
+}
+
+function playAlertBeep() {
+    try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(880, ctx.currentTime);
+        gain.gain.setValueAtTime(0.15, ctx.currentTime);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.25);
+    } catch (err) {
+        // 오디오 차단 환경 무시
+    }
 }
 
 function initGeolocation() {
@@ -679,6 +751,7 @@ function initGeolocation() {
                 locText.textContent = `현위치 (${currentCoords.lat.toFixed(4)}, ${currentCoords.lng.toFixed(4)})`;
             }
             updateMapIframe(currentCoords.lat, currentCoords.lng);
+            checkProximityAlerts(currentCoords.lat, currentCoords.lng);
         },
         () => {
             if (locText) {
@@ -686,7 +759,7 @@ function initGeolocation() {
             }
             updateMapIframe(currentCoords.lat, currentCoords.lng, null, true);
         },
-        { enableHighAccuracy: true, maximumAge: 15000, timeout: 10000 }
+        { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }
     );
 }
 
@@ -718,6 +791,7 @@ function triggerProximityAlert(brand, itemsText) {
     document.getElementById('alertItems').textContent = `구매할 물건: ${itemsText}`;
     banner.classList.remove('hidden');
     triggerVibrationPattern();
+    playAlertBeep();
 }
 
 function closeGpsAlert() {
