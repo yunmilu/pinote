@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
     <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
-<link rel="apple-touch-icon" sizes="192x192" href="/icon-192.png">
+    <link rel="apple-touch-icon" sizes="192x192" href="/icon-192.png">
     <link rel="manifest" href="/manifest.json">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <meta charset="UTF-8">
@@ -312,6 +312,10 @@
                         <label class="block text-xs font-bold mb-1.5 text-gray-500 dark:text-gray-400">살 물건 (메모 내용)</label>
                         <input type="text" id="inputItem" placeholder="예: 실내화, 니베아 립밤" class="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 focus:outline-none focus:border-[#667700] dark:focus:border-[#9bb300] text-sm" onkeypress="if(event.key==='Enter') saveNewMemo()">
                     </div>
+                    <label class="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-300 cursor-pointer pt-1">
+                        <input type="checkbox" id="inputUseCurrentLoc" checked class="rounded text-[#667700]">
+                        <span>현재 내 위치를 이 가게 좌표로 저장 (근접 알람용)</span>
+                    </label>
                 </div>
 
                 <div class="mt-6 flex gap-2">
