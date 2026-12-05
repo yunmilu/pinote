@@ -661,6 +661,9 @@ function saveNewMemo() {
     if (useCurrentLoc && currentCoords) {
         newMemo.lat = currentCoords.lat;
         newMemo.lng = currentCoords.lng;
+        // 방금 등록한 자리에 이미 서 있으므로, 벗어났다가 다시 들어올 때 울리도록 처리
+        const alertKey = `${brand}_${newMemo.lat.toFixed(4)}_${newMemo.lng.toFixed(4)}`;
+        alertedBrands.add(alertKey);
     }
 
     appState.memos.unshift(newMemo);
