@@ -159,6 +159,15 @@ window.addEventListener('DOMContentLoaded', () => {
     }
 });
 
+document.addEventListener('click', (event) => {
+    const menu = document.getElementById('moreDropdown');
+    const btn = document.getElementById('moreMenuBtn');
+    if (!menu || !btn || menu.classList.contains('hidden')) return;
+    if (!menu.contains(event.target) && !btn.contains(event.target)) {
+        menu.classList.add('hidden');
+    }
+});
+
 function applyTheme(mode) {
     const htmlEl = document.documentElement;
     const sysBtn = document.getElementById('themeSystemBtn');
@@ -463,17 +472,15 @@ function renderMemoList() {
 function toggleMemoCheck(id) {
     const memo = appState.memos.find(m => m.id === id);
     if (!memo) return;
-    memo.selected = !memo.selected;
-    if (memo.selected) {
-        memo.completed = true;
-        appState.completedHistory.unshift({
-            id: Date.now(),
-            brand: memo.brand,
-            item: memo.item,
-            completedAt: '방금 전'
-        });
-        showToast(`'${memo.brand} - ${memo.item}' 완료 목록으로 이동됨`);
-    }
+    memo.selected = true;
+    memo.completed = true;
+    appState.completedHistory.unshift({
+        id: Date.now(),
+        brand: memo.brand,
+        item: memo.item,
+        completedAt: '방금 전'
+    });
+    showToast(`'${memo.brand} - ${memo.item}' 완료 목록으로 이동됨`);
     saveState();
     renderAll();
 }
@@ -485,6 +492,11 @@ function toggleMoreMenu() {
 
 function checkAllMemos() {
     const active = appState.memos.filter(m => !m.completed);
+    if (active.length === 0) {
+        showToast('완료할 메모가 없습니다.');
+        document.getElementById('moreDropdown').classList.add('hidden');
+        return;
+    }
     active.forEach(m => {
         m.selected = true;
         m.completed = true;
@@ -505,6 +517,7 @@ function copyAllMemos() {
     const active = appState.memos.filter(m => !m.completed);
     if (active.length === 0) {
         showToast('복사할 메모가 없습니다.');
+        document.getElementById('moreDropdown').classList.add('hidden');
         return;
     }
     const text = active.map(m => `[${m.brand}] ${m.item}`).join('\n');
@@ -523,11 +536,29 @@ function copyAllMemos() {
 }
 
 function deleteSelectedOrAll() {
-    appState.memos = appState.memos.filter(m => !m.completed);
+    const dropdown = document.getElementById('moreDropdown');
+    if (dropdown) dropdown.classList.add('hidden');
+
+    const activeMemos = appState.memos.filter(m => !m.completed);
+    if (activeMemos.length === 0) {
+        showToast('삭제할 메모가 없습니다.');
+        return;
+    }
+
+    const selectedMemos = activeMemos.filter(m => m.selected);
+    if (selectedMemos.length > 0) {
+        const selectedIds = new Set(selectedMemos.map(m => m.id));
+        appState.memos = appState.memos.filter(m => !selectedIds.has(m.id));
+        saveState();
+        renderAll();
+        showToast(`선택한 메모 ${selectedMemos.length}개가 삭제되었습니다.`);
+        return;
+    }
+
+    appState.memos = appState.memos.filter(m => m.completed);
     saveState();
-    document.getElementById('moreDropdown').classList.add('hidden');
     renderAll();
-    showToast('목록이 정리되었습니다.');
+    showToast('현재 목록의 메모가 모두 삭제되었습니다.');
 }
 
 function toggleEditMode() {
@@ -545,7 +576,9 @@ function toggleEditMode() {
 }
 
 function deleteSingleMemo(id) {
+    const beforeLen = appState.memos.length;
     appState.memos = appState.memos.filter(m => m.id !== id);
+    if (appState.memos.length === beforeLen) return;
     saveState();
     renderAll();
     showToast('메모가 삭제되었습니다.');
@@ -661,7 +694,6 @@ function saveNewMemo() {
     if (useCurrentLoc && currentCoords) {
         newMemo.lat = currentCoords.lat;
         newMemo.lng = currentCoords.lng;
-        // 방금 등록한 자리에 이미 서 있으므로, 벗어났다가 다시 들어올 때 울리도록 처리
         const alertKey = `${brand}_${newMemo.lat.toFixed(4)}_${newMemo.lng.toFixed(4)}`;
         alertedBrands.add(alertKey);
     }
