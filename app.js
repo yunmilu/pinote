@@ -168,6 +168,102 @@ document.addEventListener('click', (event) => {
     }
 });
 
+function togglePasswordVisibility(inputId, btnId) {
+    const input = document.getElementById(inputId);
+    const btn = document.getElementById(btnId);
+    if (!input) return;
+
+    const isHidden = input.type === 'password';
+    input.type = isHidden ? 'text' : 'password';
+    if (btn) {
+        btn.textContent = isHidden ? '🙈' : '👁️';
+    }
+}
+
+function openForgotPasswordModal() {
+    const modal = document.getElementById('forgotPasswordModal');
+    const authEmail = document.getElementById('authEmailInput');
+    const resetEmail = document.getElementById('resetEmailInput');
+    const resetPw = document.getElementById('resetNewPwInput');
+
+    if (resetEmail && authEmail && authEmail.value.trim()) {
+        resetEmail.value = authEmail.value.trim();
+    }
+    if (resetPw) resetPw.value = '';
+    if (modal) modal.classList.remove('hidden');
+}
+
+function closeForgotPasswordModal() {
+    const modal = document.getElementById('forgotPasswordModal');
+    if (modal) modal.classList.add('hidden');
+}
+
+async function sendSupabaseResetEmail() {
+    const emailInput = document.getElementById('resetEmailInput');
+    const email = (emailInput ? emailInput.value : '').trim().toLowerCase();
+
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        showToast('올바른 이메일 주소를 입력해 주세요.');
+        if (emailInput) emailInput.focus();
+        return;
+    }
+
+    if (!supabaseClient) {
+        showToast('Supabase가 연결되어 있지 않습니다. 아래 "새 비밀번호로 바로 변경"을 이용해 주세요.');
+        return;
+    }
+
+    try {
+        const redirectTo = window.location.origin;
+        const { error } = await supabaseClient.auth.resetPasswordForEmail(email, { redirectTo });
+        if (error) {
+            showToast(`재설정 메일 발송 실패: ${error.message}`);
+            return;
+        }
+        showToast(`${email}로 비밀번호 재설정 메일을 보냈습니다. 메일함을 확인해 주세요.`);
+        closeForgotPasswordModal();
+    } catch (err) {
+        showToast('재설정 메일 요청 중 오류가 발생했습니다.');
+    }
+}
+
+function resetLocalOrFallbackPassword() {
+    const emailInput = document.getElementById('resetEmailInput');
+    const pwInput = document.getElementById('resetNewPwInput');
+    const email = (emailInput ? emailInput.value : '').trim().toLowerCase();
+    const newPassword = (pwInput ? pwInput.value : '').trim();
+
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        showToast('올바른 이메일 주소를 입력해 주세요.');
+        if (emailInput) emailInput.focus();
+        return;
+    }
+    if (newPassword.length < 6) {
+        showToast('새 비밀번호는 6자 이상 입력해 주세요.');
+        if (pwInput) pwInput.focus();
+        return;
+    }
+
+    if (!appState.auth) appState.auth = { currentUserEmail: null, currentUserId: null, users: [] };
+    if (!Array.isArray(appState.auth.users)) appState.auth.users = [];
+
+    const existingIndex = appState.auth.users.findIndex(u => u.email === email);
+    if (existingIndex >= 0) {
+        appState.auth.users[existingIndex].password = newPassword;
+    } else {
+        appState.auth.users.push({ email, password: newPassword });
+    }
+
+    saveState(true);
+    closeForgotPasswordModal();
+    switchAuthMode('login');
+    const loginEmailEl = document.getElementById('authEmailInput');
+    const loginPwEl = document.getElementById('authPasswordInput');
+    if (loginEmailEl) loginEmailEl.value = email;
+    if (loginPwEl) loginPwEl.value = newPassword;
+    showToast(`${email}의 로컬 비밀번호가 변경되었습니다. 로그인해 보세요!`);
+}
+
 function applyTheme(mode) {
     const htmlEl = document.documentElement;
     const sysBtn = document.getElementById('themeSystemBtn');
@@ -244,58 +340,90 @@ async function submitAuthForm(event) {
         emailInput.focus();
         return;
     }
-    if (password.length < 4) {
-        showToast('비밀번호는 6자 이상으로 설정해 주세요.');
+    if (password.length < 6) {
+        showToast('비밀번호는 6자 이상으로 입력해 주세요.');
         pwInput.focus();
-        return;
-    }
-
-    if (!supabaseClient) {
-        showToast('Supabase URL과 키를 먼저 설정해 주세요.');
         return;
     }
 
     if (!appState.auth) {
         appState.auth = { currentUserEmail: null, currentUserId: null, users: [] };
     }
+    if (!Array.isArray(appState.auth.users)) {
+        appState.auth.users = [];
+    }
 
-    if (authMode === 'signup') {
-        const { data, error } = await supabaseClient.auth.signUp({ email, password });
-        if (error) {
-            showToast(`회원가입 실패: ${error.message}`);
+    if (supabaseClient) {
+        if (authMode === 'signup') {
+            const { data, error } = await supabaseClient.auth.signUp({ email, password });
+            if (error) {
+                showToast(`회원가입 실패: ${error.message}`);
+                return;
+            }
+            const user = data.user;
+            appState.auth.currentUserEmail = email;
+            appState.auth.currentUserId = user ? user.id : null;
+            emailInput.value = '';
+            pwInput.value = '';
+
+            if (user && data.session) {
+                const synced = await syncStateToCloud(user.id, email);
+                saveState(true);
+                renderAuthUI();
+                showToast(synced ? `${email} 회원가입 및 DB 저장 완료!` : `${email} 가입 완료(로컬 저장됨)`);
+            } else {
+                saveState(true);
+                renderAuthUI();
+                showToast('가입 완료! 이메일 인증 설정이 켜져 있다면 메일을 확인해 주세요.');
+            }
             return;
-        }
-        const user = data.user;
-        appState.auth.currentUserEmail = email;
-        appState.auth.currentUserId = user ? user.id : null;
-        emailInput.value = '';
-        pwInput.value = '';
-
-        if (user && data.session) {
-            const synced = await syncStateToCloud(user.id, email);
-            saveState(true);
-            renderAuthUI();
-            showToast(synced ? `${email} 회원가입 및 DB 저장 완료!` : `${email} 가입 완료(로컬 저장됨)`);
         } else {
+            const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+            if (error) {
+                showToast(`로그인 실패: ${error.message}`);
+                return;
+            }
+            const user = data.user;
+            appState.auth.currentUserEmail = user.email || email;
+            appState.auth.currentUserId = user.id;
+            emailInput.value = '';
+            pwInput.value = '';
+            await loadStateFromCloud(user.id, appState.auth.currentUserEmail);
             saveState(true);
             renderAuthUI();
-            showToast('가입 완료! 이메일 인증 설정이 켜져 있다면 메일을 확인해 주세요.');
-        }
-    } else {
-        const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
-        if (error) {
-            showToast(`로그인 실패: ${error.message}`);
+            showToast(`${appState.auth.currentUserEmail} 님 로그인되었습니다!`);
             return;
         }
-        const user = data.user;
-        appState.auth.currentUserEmail = user.email || email;
-        appState.auth.currentUserId = user.id;
+    }
+
+    // Supabase 미사용 시 로컬 계정 처리
+    if (authMode === 'signup') {
+        const exists = appState.auth.users.some(u => u.email === email);
+        if (exists) {
+            showToast('이미 등록된 이메일입니다. 로그인 또는 비밀번호 재설정을 이용해 주세요.');
+            return;
+        }
+        appState.auth.users.push({ email, password });
+        appState.auth.currentUserEmail = email;
+        appState.auth.currentUserId = `local_${Date.now()}`;
         emailInput.value = '';
         pwInput.value = '';
-        await loadStateFromCloud(user.id, appState.auth.currentUserEmail);
         saveState(true);
         renderAuthUI();
-        showToast(`${appState.auth.currentUserEmail} 님 로그인되었습니다!`);
+        showToast(`${email} 로컬 계정으로 회원가입되었습니다!`);
+    } else {
+        const matched = appState.auth.users.find(u => u.email === email && u.password === password);
+        if (!matched) {
+            showToast('이메일 또는 비밀번호가 일치하지 않습니다.');
+            return;
+        }
+        appState.auth.currentUserEmail = matched.email;
+        appState.auth.currentUserId = `local_${matched.email}`;
+        emailInput.value = '';
+        pwInput.value = '';
+        saveState(true);
+        renderAuthUI();
+        showToast(`${matched.email} 님 로그인되었습니다!`);
     }
 }
 
@@ -472,15 +600,17 @@ function renderMemoList() {
 function toggleMemoCheck(id) {
     const memo = appState.memos.find(m => m.id === id);
     if (!memo) return;
-    memo.selected = true;
-    memo.completed = true;
-    appState.completedHistory.unshift({
-        id: Date.now(),
-        brand: memo.brand,
-        item: memo.item,
-        completedAt: '방금 전'
-    });
-    showToast(`'${memo.brand} - ${memo.item}' 완료 목록으로 이동됨`);
+    memo.selected = !memo.selected;
+    if (memo.selected) {
+        memo.completed = true;
+        appState.completedHistory.unshift({
+            id: Date.now(),
+            brand: memo.brand,
+            item: memo.item,
+            completedAt: '방금 전'
+        });
+        showToast(`'${memo.brand} - ${memo.item}' 완료 목록으로 이동됨`);
+    }
     saveState();
     renderAll();
 }
