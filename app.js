@@ -17,6 +17,29 @@ const EYE_OFF_SVG = `
     <path stroke-linecap="round" stroke-linejoin="round" d="M3.98 8.223A10.477 10.477 0 001.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.45 10.45 0 0112 4.5c4.756 0 8.773 3.162 10.065 7.498a10.523 10.523 0 01-4.293 5.774M6.228 6.228L3 3m3.228 3.228l3.65 3.65m7.894 7.894L21 21m-3.228-3.228l-3.65-3.65m0 0a3 3 0 10-4.243-4.243m4.242 4.242L9.88 9.88" />
 </svg>`;
 
+function formatRelativeTime(timestamp, fallbackText = '방금 전') {
+    const ts = Number(timestamp);
+    if (!ts || Number.isNaN(ts)) {
+        return fallbackText || '방금 전';
+    }
+
+    const diffMs = Math.max(0, Date.now() - ts);
+    const diffSec = Math.floor(diffMs / 1000);
+    if (diffSec < 60) return '방금 전';
+
+    const diffMin = Math.floor(diffSec / 60);
+    if (diffMin < 60) return `${diffMin}분 전`;
+
+    const diffHour = Math.floor(diffMin / 60);
+    if (diffHour < 24) return `${diffHour}시간 전`;
+
+    const diffDay = Math.floor(diffHour / 24);
+    if (diffDay < 7) return `${diffDay}일 전`;
+
+    const d = new Date(ts);
+    return `${d.getMonth() + 1}월 ${d.getDate()}일`;
+}
+
 async function syncStateToCloud(userId, email) {
     if (!supabaseClient || !userId) return false;
     try {
@@ -165,8 +188,21 @@ window.addEventListener('DOMContentLoaded', () => {
         renderAll();
         initGeolocation();
         restoreSupabaseSession();
+
+        // 1분마다 경과 시간 표시 자동 갱신
+        setInterval(() => {
+            renderMemoList();
+            renderCompletedList();
+        }, 60000);
     } catch (err) {
         console.error('초기화 오류:', err);
+    }
+});
+
+document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) {
+        renderMemoList();
+        renderCompletedList();
     }
 });
 
@@ -596,14 +632,16 @@ function renderMemoList() {
         return;
     }
 
-    container.innerHTML = activeMemos.map(memo => `
+    container.innerHTML = activeMemos.map(memo => {
+        const timeText = formatRelativeTime(memo.createdAtTimestamp, memo.createdAt);
+        return `
         <div class="flex items-center justify-between p-3.5 rounded-2xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-800/40 transition">
             <div class="flex items-center gap-3 min-w-0 flex-1">
                 <input type="checkbox" class="custom-checkbox" ${memo.selected ? 'checked' : ''} onchange="toggleMemoCheck(${memo.id})">
                 <div class="min-w-0 flex-1">
                     <div class="flex items-center gap-2">
                         <span class="text-xs font-bold px-2 py-0.5 rounded-md bg-[#667700]/15 dark:bg-[#9bb300]/20 text-[#667700] dark:text-[#b4d100] shrink-0">${escapeHtml(memo.brand)}</span>
-                        <span class="text-xs text-gray-400">${escapeHtml(memo.createdAt)}</span>
+                        <span class="text-xs text-gray-400">${escapeHtml(timeText)}</span>
                     </div>
                     <p class="font-semibold text-sm mt-1 truncate ${memo.selected ? 'line-through text-gray-400' : ''}">${escapeHtml(memo.item)}</p>
                 </div>
@@ -612,7 +650,8 @@ function renderMemoList() {
                 <button type="button" onclick="deleteSingleMemo(${memo.id})" class="ml-2 px-2.5 py-1.5 rounded-lg bg-red-500/10 text-red-500 text-xs font-bold hover:bg-red-500/20">
                     삭제
                 </button>` : ''}
-        </div>`).join('');
+        </div>`;
+    }).join('');
 }
 
 function toggleMemoCheck(id) {
@@ -620,12 +659,14 @@ function toggleMemoCheck(id) {
     if (!memo) return;
     memo.selected = !memo.selected;
     if (memo.selected) {
+        const now = Date.now();
         memo.completed = true;
         appState.completedHistory.unshift({
-            id: Date.now(),
+            id: now,
             brand: memo.brand,
             item: memo.item,
-            completedAt: '방금 전'
+            completedAt: '방금 전',
+            completedAtTimestamp: now
         });
         showToast(`'${memo.brand} - ${memo.item}' 완료 목록으로 이동됨`);
     }
@@ -645,14 +686,16 @@ function checkAllMemos() {
         document.getElementById('moreDropdown').classList.add('hidden');
         return;
     }
-    active.forEach(m => {
+    const now = Date.now();
+    active.forEach((m, idx) => {
         m.selected = true;
         m.completed = true;
         appState.completedHistory.unshift({
-            id: Date.now() + Math.random(),
+            id: now + idx,
             brand: m.brand,
             item: m.item,
-            completedAt: '방금 전'
+            completedAt: '방금 전',
+            completedAtTimestamp: now
         });
     });
     saveState();
@@ -787,14 +830,17 @@ function renderCompletedList() {
         return;
     }
 
-    container.innerHTML = appState.completedHistory.map(item => `
+    container.innerHTML = appState.completedHistory.map(item => {
+        const timeText = formatRelativeTime(item.completedAtTimestamp, item.completedAt);
+        return `
         <div class="p-3.5 rounded-2xl border border-gray-200 dark:border-neutral-800 bg-gray-50 dark:bg-neutral-800/30 flex items-center justify-between">
             <div>
                 <span class="text-xs font-bold text-[#667700] dark:text-[#b4d100]">${escapeHtml(item.brand)}</span>
                 <p class="font-semibold text-sm line-through text-gray-500 dark:text-gray-400">${escapeHtml(item.item)}</p>
             </div>
-            <span class="text-xs text-gray-400">${escapeHtml(item.completedAt)}</span>
-        </div>`).join('');
+            <span class="text-xs text-gray-400">${escapeHtml(timeText)}</span>
+        </div>`;
+    }).join('');
 }
 
 function clearCompletedMemos() {
@@ -830,13 +876,15 @@ function saveNewMemo() {
         return;
     }
 
+    const now = Date.now();
     const newMemo = {
-        id: Date.now(),
+        id: now,
         brand,
         item,
         completed: false,
         selected: false,
-        createdAt: '방금 전'
+        createdAt: '방금 전',
+        createdAtTimestamp: now
     };
 
     if (useCurrentLoc && currentCoords) {
